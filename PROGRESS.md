@@ -913,3 +913,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 847 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
 - Known gaps: the bias remains in v6 (13/14), ccna, ospf, sec, auto. Box 7.1b stays open.
 - Next: 7.1b part 5 (v6, ccna, ospf), then 7.2.
+
+## 2026-11-29: 7.1b Longest-answer bias, part 5 (IPv6, OSPF, CCNA)
+- Main was green locally, lock taken and released. Actions quota note has ended, but this session has no Actions API access, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Content**: padded wrong choices in `ipv6Bank.ts` (13/14 -> 1/14 longest), `ospfBank.ts` plus the two OSPF questions in `bank.ts` (9/13 -> 1/13, only a command-name answer remains) and `ccnaBank.ts` (12/14 -> 1/14, a cable category). All distractors remain plainly wrong; answers pinned by tests are unchanged.
+- **Tests** (`tests/bankAudit.test.ts`): whole-bank ratchet 0.70 -> 0.55; per-chapter ratchet adds `v6-`, `ospf-`, `ccna-` (0.40). 847 tests.
+- Verified: lint, typecheck, 847 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
+- Known gaps: sec (9/12) and auto (14/24) still biased. Box 7.1b stays open.
+- Next: 7.1b part 6 (sec, auto), then lower the whole-bank limit to 0.45 and tick 7.1b; then 7.2.
