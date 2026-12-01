@@ -110,12 +110,12 @@ describe("whole-bank audit", () => {
       const lens = q.choices.map((c) => c.length);
       if (lens.indexOf(Math.max(...lens)) === q.answer) longest++;
     }
-    expect(longest / mcq.length).toBeLessThan(0.55);
+    expect(longest / mcq.length).toBeLessThan(0.53);
   });
 
   // Chapters already padded (7.1b): keep their distractors as detailed as the answer.
-  it("keeps padded chapters (load balancing, rate limiting, datacenter, sockets, web security, debugging, transport performance, real-time, IPv6, OSPF, CCNA) below their longest-answer limits", () => {
-    for (const [prefix, limit] of [["lb-", 0.75], ["rl-", 0.75], ["dc-", 0.65], ["sock-", 0.60], ["websec-", 0.60], ["dbg-", 0.45], ["tp-", 0.65], ["rt-", 0.70], ["v6-", 0.40], ["ospf-", 0.40], ["ccna-", 0.40]] as const) {
+  it("keeps padded chapters (load balancing, rate limiting, datacenter, sockets, web security, debugging, transport performance, real-time, IPv6, OSPF, CCNA, security, automation) below their longest-answer limits", () => {
+    for (const [prefix, limit] of [["lb-", 0.75], ["rl-", 0.75], ["dc-", 0.65], ["sock-", 0.60], ["websec-", 0.60], ["dbg-", 0.45], ["tp-", 0.65], ["rt-", 0.70], ["v6-", 0.40], ["ospf-", 0.40], ["ccna-", 0.40], ["sec-", 0.40], ["auto-", 0.40]] as const) {
       const mcq = BANK.filter((q) => q.kind === "mcq" && q.id.startsWith(prefix));
       let longest = 0;
       for (const q of mcq) {

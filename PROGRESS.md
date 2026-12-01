@@ -921,3 +921,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 847 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
 - Known gaps: sec (9/12) and auto (14/24) still biased. Box 7.1b stays open.
 - Next: 7.1b part 6 (sec, auto), then lower the whole-bank limit to 0.45 and tick 7.1b; then 7.2.
+
+## 2026-12-01: 7.1b Longest-answer bias, part 6 (security, automation)
+- Main was green locally, lock taken and released. No Actions API access in this session, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Content**: padded wrong choices in the `sec-` questions (`wirelessBank.ts`, 9/12 -> 4/12 longest) and `automationBank.ts` (14/24 -> 8/24). All distractors remain plainly wrong; pinned answers unchanged.
+- **Tests** (`tests/bankAudit.test.ts`): whole-bank ratchet 0.55 -> 0.53 (measured 52%); per-chapter ratchet adds `sec-` and `auto-` (0.40). 847 tests.
+- Verified: lint, typecheck, 847 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change.
+- Known gaps: short banks still fully biased: iv (8/8), dhcp, hsrp, qos (4/4 each), nat 6/8, acl 6/9, stp 5/9, iprt 5/10, wlan 5/10. Box 7.1b stays open.
+- Next: 7.1b part 7 (iv, dhcp, hsrp, qos, nat, acl), then lower to 0.45 and tick 7.1b; then 7.2.
