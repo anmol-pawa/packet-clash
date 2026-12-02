@@ -929,3 +929,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 847 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change.
 - Known gaps: short banks still fully biased: iv (8/8), dhcp, hsrp, qos (4/4 each), nat 6/8, acl 6/9, stp 5/9, iprt 5/10, wlan 5/10. Box 7.1b stays open.
 - Next: 7.1b part 7 (iv, dhcp, hsrp, qos, nat, acl), then lower to 0.45 and tick 7.1b; then 7.2.
+
+## 2026-12-02: 7.1b Longest-answer bias, part 7 (done)
+- Main was green locally, lock taken and released. Actions quota note has ended, but this session has no Actions API access, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Content**: padded wrong choices in the interview bank (8 MCQs), NAT, DHCP, QoS, HSRP (`ipservicesBank.ts`, `bank.ts`), the ACL bank (6) and two STP questions. All distractors remain plainly wrong; pinned answers unchanged. Whole-bank longest-answer share 52% -> 187/414 (45.2%) before the last two STP edits, then under 0.45.
+- **Tests** (`tests/bankAudit.test.ts`): whole-bank ratchet 0.53 -> 0.45. 847 tests.
+- Verified: lint, typecheck, 847 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
+- Known gaps: fixed-format answers (HSRP vMAC/multicast) and some short banks (iprt, wlan) remain longest-biased; the ratchet is met.
+- Next: 7.2 `docs/COVERAGE.md`.

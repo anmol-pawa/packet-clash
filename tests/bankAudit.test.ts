@@ -110,7 +110,7 @@ describe("whole-bank audit", () => {
       const lens = q.choices.map((c) => c.length);
       if (lens.indexOf(Math.max(...lens)) === q.answer) longest++;
     }
-    expect(longest / mcq.length).toBeLessThan(0.53);
+    expect(longest / mcq.length).toBeLessThan(0.45);
   });
 
   // Chapters already padded (7.1b): keep their distractors as detailed as the answer.
