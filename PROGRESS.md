@@ -937,3 +937,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 847 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
 - Known gaps: fixed-format answers (HSRP vMAC/multicast) and some short banks (iprt, wlan) remain longest-biased; the ratchet is met.
 - Next: 7.2 `docs/COVERAGE.md`.
+
+## 2026-12-03: 7.2 Curriculum coverage matrix
+- Main was green locally, lock taken and released. No Actions API access in this session, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** `content/coverage.ts` (the matrix: CCNA 200-301 domains 1-6 and SDE interview topics mapped to lesson ids, bank question id prefixes and generator ids) and `docs/COVERAGE.md`, generated from it by `renderCoverage()` with per-row counts and a strong/ok/thin status.
+- **Tests** (`tests/coverage.test.ts`): every named lesson, prefix and generator exists; no repeated topic; any row with fewer than two hand-written questions must carry a gap that names a roadmap box; the doc equals the rendered text (regenerate with `UPDATE_COVERAGE=1 npx vitest run tests/coverage.test.ts`). 851 tests.
+- **Holes found** (now in ROADMAP as 7.2b and 7.2c): WAN (MPLS, SD-WAN), TFTP/FTP, LLDP, NTP depth, AAA, CDN/anycast, cloud peering/transit, and no lesson cards for IPv6, wireless, OSPF, NAT, L4/L7 load balancing and sockets. ECH and post-quantum TLS go to 7.3.
+- Verified: lint, typecheck, 851 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
+- Next: 7.2b question holes, then 7.2c lesson cards, then 7.3.
