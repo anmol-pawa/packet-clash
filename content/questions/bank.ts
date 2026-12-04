@@ -10,6 +10,7 @@ import { IPV6_BANK } from "./ipv6Bank";
 import { IPSERVICES_BANK } from "./ipservicesBank";
 import { WIRELESS_BANK } from "./wirelessBank";
 import { AUTOMATION_BANK } from "./automationBank";
+import { WAN_BANK } from "./wanBank";
 import { LOADBALANCE_BANK } from "./loadBalanceBank";
 import { DC_BANK } from "./dcBank";
 import { SOCKET_BANK } from "./socketBank";
@@ -1728,4 +1729,4 @@ const CHAPTER_BANK: readonly Question[] = [
   },
 ];
 
-export const BANK: readonly Question[] = balanceMcq([...CHAPTER_BANK, ...INTERVIEW_BANK, ...CCNA_BANK, ...ACL_BANK, ...IPROUTE_BANK, ...OSPF_BANK, ...SWITCHING_BANK, ...IPV6_BANK, ...IPSERVICES_BANK, ...WIRELESS_BANK, ...AUTOMATION_BANK, ...LOADBALANCE_BANK, ...RATELIMIT_BANK, ...PERF_BANK, ...REALTIME_BANK, ...DC_BANK, ...SOCKET_BANK, ...WEBSEC_BANK, ...DEBUG_BANK, ...SYSDESIGN_BANK]);
+export const BANK: readonly Question[] = balanceMcq([...CHAPTER_BANK, ...INTERVIEW_BANK, ...CCNA_BANK, ...ACL_BANK, ...IPROUTE_BANK, ...OSPF_BANK, ...SWITCHING_BANK, ...IPV6_BANK, ...IPSERVICES_BANK, ...WIRELESS_BANK, ...AUTOMATION_BANK, ...WAN_BANK, ...LOADBALANCE_BANK, ...RATELIMIT_BANK, ...PERF_BANK, ...REALTIME_BANK, ...DC_BANK, ...SOCKET_BANK, ...WEBSEC_BANK, ...DEBUG_BANK, ...SYSDESIGN_BANK]);

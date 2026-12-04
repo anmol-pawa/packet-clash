@@ -41,14 +41,14 @@ export const GYM_TOPICS: Readonly<Record<number, readonly TopicId[]>> = {
  */
 const FOCUS_RULES: Readonly<Record<"ccna" | "interview", readonly (readonly [number, RegExp])[]>> = {
   ccna: [
-    [13, /^(acl|wlan|sec|auto)-|^ccna-(ips|wlc)|^gen-(wildcard|acl)|^gen-ccna-(wlan|json|rest|plane)/],
-    [10, /^(stp|rstp|etherchannel|port|dai|native|dtp|cdp|dhcp-snooping|router-on-a-stick|ccna)-|^gen-(poe|cable|frame|ping|traceroute)|^gen-ccna-(stp|etherchannel|secport)/],
+    [13, /^(acl|wlan|sec|auto|aaa)-|^ccna-(ips|wlc)|^gen-(wildcard|acl)|^gen-ccna-(wlan|json|rest|plane)/],
+    [10, /^(lldp|stp|rstp|etherchannel|port|dai|native|dtp|cdp|dhcp-snooping|router-on-a-stick|ccna)-|^gen-(poe|cable|frame|ping|traceroute)|^gen-ccna-(stp|etherchannel|secport)/],
     [11, /^(iprt|ospf|eigrp|fhrp|hsrp|glbp|v6)-|^gen-(route|ad|floating|ospf|eigrp)|^gen-ccna-(v6|eui|hsrp)/],
-    [12, /^(nat|ntp|dns|snmp|syslog|qos|dhcp)-|^gen-ccna-(nat|syslog|dscp)/],
+    [12, /^(nat|ntp|dns|snmp|syslog|qos|dhcp|wan|ftp)-|^gen-ccna-(nat|ntp|syslog|dscp)/],
   ],
   interview: [
-    [14, /^(lb|rl)-|^iv-lb|^gen-sde-(wrr|leastconn|iphash|modmoved|ringmoved|tokenbucket|fixedwindow|backoff|breaker|retryamp)/],
-    [15, /^(dc|tp|rt)-|^iv-(websocket|tcp-vs-udp|stun)|^gen-sde-(mathis|wscale|slowstart|timewait|bufferbloat|rtp|jitterbuf|voip|polling|longpoll|oversub|leafspine|fattree|vxlan|vpcips|podcidr)/],
+    [14, /^(lb|rl|cdn)-|^iv-lb|^gen-sde-(wrr|leastconn|iphash|modmoved|ringmoved|tokenbucket|fixedwindow|backoff|breaker|retryamp)/],
+    [15, /^(dc|tp|rt|cloud)-|^iv-(websocket|tcp-vs-udp|stun)|^gen-sde-(mathis|wscale|slowstart|timewait|bufferbloat|rtp|jitterbuf|voip|polling|longpoll|oversub|leafspine|fattree|vxlan|vpcips|podcidr)/],
   ],
 };
 

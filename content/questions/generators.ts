@@ -23,6 +23,7 @@ import { IPV6_ADDR_GENERATORS } from "./ipv6AddrGenerators";
 import { IPSERVICES_GENERATORS } from "./ipservicesGenerators";
 import { WIRELESS_GENERATORS } from "./wirelessGenerators";
 import { AUTOMATION_GENERATORS } from "./automationGenerators";
+import { NTP_GENERATORS } from "./ntpGenerators";
 import { LOADBALANCE_GENERATORS } from "./loadBalanceGenerators";
 import { DC_GENERATORS } from "./dcGenerators";
 import { SOCKET_GENERATORS } from "./socketGenerators";
@@ -546,6 +547,7 @@ export const GENERATORS: readonly Generator[] = [
   ...IPSERVICES_GENERATORS,
   ...WIRELESS_GENERATORS,
   ...AUTOMATION_GENERATORS,
+  ...NTP_GENERATORS,
   ...LOADBALANCE_GENERATORS,
   ...RATELIMIT_GENERATORS,
   ...PERF_GENERATORS,

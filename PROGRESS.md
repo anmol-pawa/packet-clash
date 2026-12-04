@@ -945,3 +945,13 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - **Holes found** (now in ROADMAP as 7.2b and 7.2c): WAN (MPLS, SD-WAN), TFTP/FTP, LLDP, NTP depth, AAA, CDN/anycast, cloud peering/transit, and no lesson cards for IPv6, wireless, OSPF, NAT, L4/L7 load balancing and sockets. ECH and post-quantum TLS go to 7.3.
 - Verified: lint, typecheck, 851 tests, `build:pages` (184 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
 - Next: 7.2b question holes, then 7.2c lesson cards, then 7.3.
+
+## 2026-12-04: 7.2b Question holes (WAN, FTP/TFTP, LLDP, NTP, AAA, CDN, cloud)
+- Main was green locally, lock taken and released. No Actions API access in this session (and no `add_repo` tool; the repo was already cloned), so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Content**: new `content/questions/wanBank.ts` with 49 MCQs: WAN (MPLS label/swap/PE-CE/PHP, SD-WAN, Metro Ethernet E-Line/E-LAN, mesh link count, leased line vs VPN), FTP/TFTP (ports, passive mode, SFTP, `copy ... tftp:`), LLDP (802.1AB, 0x88CC, TLVs, timers, LLDP-MED), NTP (stratum 16, `ntp master`, offset formula, server count), AAA (RADIUS vs TACACS+, fallback behaviour, 802.1X roles), CDN (anycast, Cache-Control, 304, Vary, hit ratio, shield, GeoDNS) and cloud (peering is not transitive, transit gateway, PrivateLink, dedicated link vs VPN, NAT gateway, gateway endpoint, SG vs NACL).
+- **Solver and generators**: `lib/net/ntp.ts` (client stratum, offset `((T2-T1)+(T3-T4))/2`, delay `(T4-T1)-(T3-T2)`) and `content/questions/ntpGenerators.ts` (3 generators: stratum, offset, delay).
+- **Wiring**: bank and generators registered; deck routing (aaa to gym 13, lldp to 10, wan/ftp to 12, cdn to 14, cloud to 15); CCNA exam domain rules; `content/coverage.ts` rows lost their gap text and `docs/COVERAGE.md` was regenerated (LF).
+- **Tests**: `tests/wan.test.ts` pins every answer, re-solves every generated problem from its printed numbers, and keeps the new bank's longest-answer share under 45%. `tests/questions.test.ts` gained the new ids. 860 tests.
+- Verified: lint, typecheck, 860 tests, `build:pages` (184 files precached; the known advisory stop prints after the build). No UI change, so no screenshots.
+- Known gaps: the cards are hand-written and answers pinned by test, but the cloud cards use AWS product names as examples (stable facts, no figures). Freshness stamps come in 7.3.
+- Next: 7.2c lesson cards (IPv6, wireless, OSPF, NAT, L4 vs L7 LB, sockets), then 7.3.
