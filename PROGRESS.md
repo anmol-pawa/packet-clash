@@ -955,3 +955,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 860 tests, `build:pages` (184 files precached; the known advisory stop prints after the build). No UI change, so no screenshots.
 - Known gaps: the cards are hand-written and answers pinned by test, but the cloud cards use AWS product names as examples (stable facts, no figures). Freshness stamps come in 7.3.
 - Next: 7.2c lesson cards (IPv6, wireless, OSPF, NAT, L4 vs L7 LB, sockets), then 7.3.
+
+## 2026-12-05: 7.2c Lesson cards (IPv6, NAT, OSPF, wireless, L4 vs L7, sockets)
+- Main was green locally, lock taken and released. Actions quota note has ended, but this session has no Actions API access (and no `add_repo` tool; repos were already cloned), so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Content**: six new cards: `ipv6-slaac` and `nat-pat` (gym 3), `ospf-cost-dr` (gym 4), `wlan-channels` (gym 13), `l4-vs-l7` and `socket-limits` (gym 14). Each has a pixel figure in `game/art/lessons.ts` (also in `/dev/sprites`) and a worked example computed by the existing solvers (`ipv6addr`, `ipservices`, `ospf`, `wireless`, `loadbalance`, `sockets`). Micro font gained `:` and `,`.
+- **Tests** (`tests/lessons.test.ts`): pin the EUI-64/SLAAC addresses, NAT terms and pool denials, OSPF costs (100/10000 Mbps references) and DR/BDR, channel centres 2412/2437/2462, WRR split 5/1/1 and L7 routing, socket limits. Pinned figure lists for gyms 3, 4, 13, 14 extended. 867 tests.
+- **Coverage**: six rows lost their gap text; `docs/COVERAGE.md` regenerated.
+- Verified: lint, typecheck, 867 tests, `build:pages` (183 files precached; advisory stop on first try, retry passed). Playwright desktop and iPhone 14 on `/dev/sprites`: no console errors, no horizontal overflow; viewed the new figures and fixed a missing channel-6 label and an overlapping OSPF row label. Lesson pages are locked without a save so the deck itself was not screenshotted (generic component, unchanged).
+- Next: 7.3 freshness pass.

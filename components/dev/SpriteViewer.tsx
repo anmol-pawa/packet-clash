@@ -35,7 +35,7 @@ import { TOWNS } from "@/content/world";
 import { PACKET, SPARK } from "@/game/art/effects";
 import { chipSprite, tagSprite } from "@/game/art/headers";
 import { encapsulate } from "@/game/engine/encap";
-import { fabricFigure, bucketFigure, ringFigure, channelFigure, stpFigure, aclFigure, budgetFigure, connectFigure, journeyFigure, bellmanFordFigure, certChainFigure, dhFigure, tlsFigure, dnsFigure, doraFigure, httpFigure, bgpFigure, countToInfinityFigure, crcFigure, csmaFigure, cwndFigure, dijkstraFigure, delaysFigure, fragFigure, hammingFigure, layerStackFigure, lpmFigure, macLearningFigure, subnetFigure, switchingFigure, tcpFlowFigure, vlsmFigure, windowFigure } from "@/game/art/lessons";
+import { ipv6Figure, natFigure, ospfFigure, wlanFigure, lbFigure, socketFigure, fabricFigure, bucketFigure, ringFigure, channelFigure, stpFigure, aclFigure, budgetFigure, connectFigure, journeyFigure, bellmanFordFigure, certChainFigure, dhFigure, tlsFigure, dnsFigure, doraFigure, httpFigure, bgpFigure, countToInfinityFigure, crcFigure, csmaFigure, cwndFigure, dijkstraFigure, delaysFigure, fragFigure, hammingFigure, layerStackFigure, lpmFigure, macLearningFigure, subnetFigure, switchingFigure, tcpFlowFigure, vlsmFigure, windowFigure } from "@/game/art/lessons";
 import { silhouette } from "@/lib/pixel";
 
 const CREATURES: CreatureArt[] = [PINGKIT, TRACEVIX, FRAMADILLO, TRUNKADILLO, ACKORN, OAKWIND, STACKADON, BRAIDWYRM, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN];
@@ -302,6 +302,12 @@ function LessonSection({ scale }: { scale: number }) {
     ["consistent hash ring", ringFigure()],
     ["token bucket", bucketFigure()],
     ["leaf-spine fabric", fabricFigure()],
+    ["ipv6 slaac", ipv6Figure()],
+    ["nat and pat", natFigure()],
+    ["ospf cost and dr", ospfFigure()],
+    ["wlan channels", wlanFigure()],
+    ["l4 vs l7", lbFigure()],
+    ["socket calls", socketFigure()],
   ] as const;
   return (
     <section className="flex flex-col gap-3">

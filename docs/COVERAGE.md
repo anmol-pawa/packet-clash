@@ -16,8 +16,8 @@ _Exam blueprint v1.1 as last known; the freshness pass (box 7.3) re-checks the v
 | TCP versus UDP | `tcp-connection` | 7 (tcp, udp, syn) | 2 | strong |
 | IPv4 addressing and subnetting | `subnetting`, `vlsm` | 3 (ipv4, special) | 8 | ok |
 | Private addressing (RFC 1918) and APIPA | none | 2 (rfc1918, apipa) | 1 | thin |
-| IPv6 addressing: types, compression, EUI-64, subnetting | none | 18 (ipv6, v6) | 4 | ok |
-| Wireless principles: channels, SSIDs, RF bands, overlap | none | 10 (wlan) | 2 | ok |
+| IPv6 addressing: types, compression, EUI-64, subnetting | `ipv6-slaac` | 18 (ipv6, v6) | 4 | strong |
+| Wireless principles: channels, SSIDs, RF bands, overlap | `wlan-channels` | 10 (wlan) | 2 | strong |
 | Virtualization, containers and cloud basics | none | 22 (dc) | 3 | ok |
 
 ## CCNA 200-301: 2 Network Access (20%)
@@ -40,7 +40,7 @@ _As above._
 | Topic | Lessons | Questions | Generators | Status |
 | --- | --- | --- | --- | --- |
 | Routing table, route selection, administrative distance, metrics | `longest-prefix` | 14 (iprt, default, static) | 4 | strong |
-| OSPFv2: neighbours, DR/BDR election, cost, areas | none | 16 (ospf) | 2 | ok |
+| OSPFv2: neighbours, DR/BDR election, cost, areas | `ospf-cost-dr` | 16 (ospf) | 2 | strong |
 | First-hop redundancy: HSRP, VRRP, GLBP | none | 7 (fhrp, hsrp, glbp) | 2 | ok |
 | EIGRP (off the current blueprint, kept for the interview and legacy angle) | none | 3 (eigrp) | 1 | thin |
 | Routing protocol concepts: link state, distance vector, count to infinity | `dijkstra`, `bellman-ford`, `count-to-infinity` | 4 (ls, rip, dijkstra) | 6 | strong |
@@ -52,7 +52,7 @@ _As above._
 
 | Topic | Lessons | Questions | Generators | Status |
 | --- | --- | --- | --- | --- |
-| NAT and PAT | none | 8 (nat) | 2 | ok |
+| NAT and PAT | `nat-pat` | 8 (nat) | 2 | strong |
 | NTP | none | 7 (ntp) | 3 | ok |
 | DHCP and DHCP relay | `dhcp-dora` | 5 (dhcp) | 1 | strong |
 | DNS | `dns-resolution` | 7 (dns) | 1 | strong |
@@ -91,7 +91,7 @@ _Typical big-tech, startup and remote loops; the freshness pass (box 7.3) dates 
 | UDP, QUIC and HTTP/3, head-of-line blocking | `http-versions`, `tls-quic` | 6 (http, udp) | 2 | strong |
 | DNS in depth: caching, TTL, resolvers, amplification | `dns-resolution` | 7 (dns) | 3 | strong |
 | TLS, certificates and PKI | `tls-handshake`, `cert-chain`, `diffie-hellman` | 9 (tls13, sym, hybrid, cert, hash, mac, https) | 3 | strong |
-| Load balancing, consistent hashing, health checks | `consistent-hash-ring` | 21 (lb) | 5 | strong |
+| Load balancing, consistent hashing, health checks | `consistent-hash-ring`, `l4-vs-l7` | 21 (lb) | 5 | strong |
 | CDNs, caching and anycast | none | 41 (lb, sd, cdn) | 3 | ok |
 | Rate limiting and resilience: token bucket, backoff, circuit breaker | `token-bucket` | 22 (rl) | 5 | strong |
 | Real-time media and push: WebRTC, RTP, WebSocket, polling | none | 22 (rt) | 6 | ok |
@@ -102,7 +102,7 @@ _As above._
 
 | Topic | Lessons | Questions | Generators | Status |
 | --- | --- | --- | --- | --- |
-| Sockets and server concurrency: backlog, fd limits, epoll loops | none | 23 (sock) | 4 | ok |
+| Sockets and server concurrency: backlog, fd limits, epoll loops | `socket-limits` | 23 (sock) | 4 | strong |
 | Debugging with real tools: curl, ss, dig, tcpdump, traceroute Packet-capture reading (`content/captures`). | none | 24 (dbg) | 5 | ok |
 | Cloud networking: VPC CIDR planning, NAT gateways, peering, egress | none | 30 (dc, cloud) | 3 | ok |
 | Data-centre fabrics: leaf-spine, oversubscription, VXLAN | `leaf-spine` | 22 (dc) | 4 | strong |
@@ -113,11 +113,5 @@ _As above._
 
 ## Known holes
 
-- **IPv6 addressing: types, compression, EUI-64, subnetting**: No IPv6 lesson card: box 7.2c.
-- **Wireless principles: channels, SSIDs, RF bands, overlap**: No wireless lesson card: box 7.2c.
 - **Wireless architectures: autonomous, lightweight, cloud AP modes, WLC**: AP modes and WLC connections have only a handful of cards: box 7.2c.
-- **OSPFv2: neighbours, DR/BDR election, cost, areas**: No OSPF lesson card: box 7.2c.
-- **NAT and PAT**: No NAT lesson card: box 7.2c.
 - **TLS, certificates and PKI**: TLS Encrypted Client Hello and post-quantum key exchange are not covered yet: box 7.3.
-- **Load balancing, consistent hashing, health checks**: No L4 versus L7 load-balancer lesson card: box 7.2c.
-- **Sockets and server concurrency: backlog, fd limits, epoll loops**: No socket lesson card: box 7.2c.

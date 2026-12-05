@@ -4,7 +4,7 @@ import { dnsCost, pageLoadRtts } from "@/lib/net/application";
 import { ENCAP_STEPS, LESSONS, WORKED, lessonsFor, markLessonsSeen, showLessonsFirst } from "@/content/lessons";
 import { TOWNS } from "@/content/world";
 import { URL_JOURNEY, connectRtts, journeyRtts } from "@/lib/net/journey";
-import { FABRIC_SPINES, fabricDemo, fabricFigure, BUCKET_CAPACITY, BUCKET_TIMES, bucketDemo, bucketFigure, RING_KEYS, RING_NODES, ringDemo, ringFigure, CHANNEL_CELL, CHANNEL_MODES, channelFigure, STP_DEMO_BRIDGES, STP_DEMO_LINKS, stpDemo, stpFigure, ACL_DEMO_LINES, ACL_DEMO_PROBES, aclFigure, aclHit, BUDGET_ROWS, CONNECT_ROWS, JOURNEY_LABELS, budgetFigure, connectFigure, journeyFigure, CERT_CHAIN, DH_DEMO, TLS_FLOW, certChainFigure, dhFigure, tlsFigure, DNS_COLUMNS, DNS_FLOW, DORA_LINES, HTTP_DEMO, HTTP_ROWS, dnsFigure, doraFigure, httpCells, httpFigure, TCP_FLOW, WINDOW_DEMO, bellmanFordFigure, bgpFigure, countToInfinityFigure, cwndFigure, dijkstraFigure, stateTrail, tcpFlowFigure, windowFigure, windowSends, BURST, CRC_DEMO, HAMMING_DEMO, OSI_LAYERS, TCPIP_LAYERS, TDM_FRAMES, crcFigure, csmaFigure, delaysFigure, fragFigure, hammingFigure, lpmFigure, subnetFigure, vlsmFigure, layerStackFigure, macLearningFigure, packetOrder, switchingFigure } from "@/game/art/lessons";
+import { ipv6Figure, natFigure, ospfFigure, wlanFigure, lbFigure, socketFigure, l7Route, ipv6Demo, natDemo, ospfDemo, wlanDemo, lbDemo, socketDemo, FABRIC_SPINES, fabricDemo, fabricFigure, BUCKET_CAPACITY, BUCKET_TIMES, bucketDemo, bucketFigure, RING_KEYS, RING_NODES, ringDemo, ringFigure, CHANNEL_CELL, CHANNEL_MODES, channelFigure, STP_DEMO_BRIDGES, STP_DEMO_LINKS, stpDemo, stpFigure, ACL_DEMO_LINES, ACL_DEMO_PROBES, aclFigure, aclHit, BUDGET_ROWS, CONNECT_ROWS, JOURNEY_LABELS, budgetFigure, connectFigure, journeyFigure, CERT_CHAIN, DH_DEMO, TLS_FLOW, certChainFigure, dhFigure, tlsFigure, DNS_COLUMNS, DNS_FLOW, DORA_LINES, HTTP_DEMO, HTTP_ROWS, dnsFigure, doraFigure, httpCells, httpFigure, TCP_FLOW, WINDOW_DEMO, bellmanFordFigure, bgpFigure, countToInfinityFigure, cwndFigure, dijkstraFigure, stateTrail, tcpFlowFigure, windowFigure, windowSends, BURST, CRC_DEMO, HAMMING_DEMO, OSI_LAYERS, TCPIP_LAYERS, TDM_FRAMES, crcFigure, csmaFigure, delaysFigure, fragFigure, hammingFigure, lpmFigure, subnetFigure, vlsmFigure, layerStackFigure, macLearningFigure, packetOrder, switchingFigure } from "@/game/art/lessons";
 import { tokenBucket } from "@/lib/net/ratelimit";
 import { etherChannelOutcome } from "@/lib/net/lab";
 import { totalBytes } from "@/game/engine/encap";
@@ -102,7 +102,7 @@ describe("lesson content", () => {
   });
 
   it("gives gym 3 its four cards: subnetting, VLSM, longest-prefix match, fragmentation", () => {
-    expect(lessonsFor(3).map((l) => l.figure)).toEqual(["subnet", "vlsm", "lpm", "frag"]);
+    expect(lessonsFor(3).map((l) => l.figure)).toEqual(["subnet", "vlsm", "lpm", "frag", "ipv6", "nat"]);
   });
 
   it("borrows 2 bits from 192.168.1.0/24: four /26 subnets, subnet 2 hosts .65 to .126, broadcast .127", () => {
@@ -139,7 +139,7 @@ describe("lesson content", () => {
   });
 
   it("gives gym 4 its four cards: Dijkstra, Bellman-Ford, count to infinity, BGP", () => {
-    expect(lessonsFor(4).map((l) => l.figure)).toEqual(["dijkstra", "bellman", "cti", "bgp"]);
+    expect(lessonsFor(4).map((l) => l.figure)).toEqual(["dijkstra", "bellman", "cti", "bgp", "ospf"]);
   });
 
   it("settles K&R's graph (relabelled A–F) from A in the order A, D, B, E, C, F with A→F via D, E", () => {
@@ -362,7 +362,7 @@ describe("gym 10 lessons", () => {
 
 describe("gym 13 lessons", () => {
   it("has the ACL card, and its example comes from the solver", () => {
-    expect(lessonsFor(13).map((l) => l.figure)).toEqual(["acl"]);
+    expect(lessonsFor(13).map((l) => l.figure)).toEqual(["acl", "wlan"]);
     expect(ACL_DEMO_LINES).toHaveLength(3);
   });
 
@@ -406,7 +406,7 @@ describe("gym 14 lessons", () => {
 
 describe("gym 14 token bucket card", () => {
   it("is the second card, and its example comes from the rate-limit solver", () => {
-    expect(lessonsFor(14).map((l) => l.figure)).toEqual(["ring", "bucket"]);
+    expect(lessonsFor(14).map((l) => l.figure)).toEqual(["ring", "bucket", "lb", "socket"]);
     const d = bucketDemo();
     expect(d.allowed).toEqual(tokenBucket(BUCKET_TIMES, BUCKET_CAPACITY, 1));
     expect(d.allowed.slice(0, 6)).toEqual([true, true, true, true, false, false]);
@@ -444,7 +444,7 @@ describe("gym 15 leaf-spine card", () => {
 
 describe("lesson figures", () => {
   it("are valid sprites with an outline colour and several shades", () => {
-    for (const def of [layerStackFigure(), switchingFigure(), delaysFigure(), crcFigure(), hammingFigure(), csmaFigure(), macLearningFigure(), subnetFigure(), vlsmFigure(), lpmFigure(), fragFigure(), dijkstraFigure(), bellmanFordFigure(), countToInfinityFigure(), bgpFigure(), tcpFlowFigure(), windowFigure(), cwndFigure(), dnsFigure(), httpFigure(), doraFigure(), tlsFigure(), certChainFigure(), dhFigure(), journeyFigure(), budgetFigure(), connectFigure(), aclFigure(), stpFigure(), channelFigure(), ringFigure(), bucketFigure(), fabricFigure()]) {
+    for (const def of [layerStackFigure(), switchingFigure(), delaysFigure(), crcFigure(), hammingFigure(), csmaFigure(), macLearningFigure(), subnetFigure(), vlsmFigure(), lpmFigure(), fragFigure(), dijkstraFigure(), bellmanFordFigure(), countToInfinityFigure(), bgpFigure(), tcpFlowFigure(), windowFigure(), cwndFigure(), dnsFigure(), httpFigure(), doraFigure(), tlsFigure(), certChainFigure(), dhFigure(), journeyFigure(), budgetFigure(), connectFigure(), aclFigure(), stpFigure(), channelFigure(), ringFigure(), bucketFigure(), fabricFigure(), ipv6Figure(), natFigure(), ospfFigure(), wlanFigure(), lbFigure(), socketFigure()]) {
       const g = parseSprite(def);
       expect(g.width).toBeGreaterThan(60);
       expect(g.width).toBeLessThanOrEqual(160); // fits an iPhone at 2× scale
@@ -489,5 +489,62 @@ describe("animated TCP state machine", () => {
   it("explains every step and the lesson links to the page", () => {
     for (const s of steps) expect(s.note.length).toBeGreaterThan(30);
     expect(lessonsFor(5).find((l) => l.id === "tcp-connection")?.tool?.href).toBe("/tcp");
+  });
+});
+
+describe("lesson cards added in 7.2c", () => {
+  const lines = (gym: number, id: string) => lessonsFor(gym).find((l) => l.id === id)!.example!.lines;
+
+  it("IPv6: SLAAC from MAC 00:1A:2B:3C:4D:5E is the RFC 4291 EUI-64 with bit 7 flipped", () => {
+    const d = ipv6Demo();
+    expect(d.eui64).toBe("21a:2bff:fe3c:4d5e");
+    expect(d.linkLocal).toBe("fe80::21a:2bff:fe3c:4d5e");
+    expect(d.global).toBe("2001:db8:acad:1:21a:2bff:fe3c:4d5e");
+    expect(d.solicited).toBe("ff02::1:ff3c:4d5e");
+    expect(d.subnet5).toBe("2001:db8:acad:5::/64");
+    expect(d.subnets).toBe(65536);
+    expect(lines(3, "ipv6-slaac")[4]).toContain("65,536");
+  });
+
+  it("NAT: the four terms and a 3-address pool leave 2 of 5 hosts denied without overload", () => {
+    const d = natDemo();
+    expect(d.entry).toEqual({ insideLocal: "192.168.1.10:51000", insideGlobal: "203.0.113.5:51000", outsideLocal: "198.51.100.7:443", outsideGlobal: "198.51.100.7:443" });
+    expect(d.pool).toBe(3);
+    expect(d.denied).toBe(2);
+    expect(lines(3, "nat-pat")[2]).toContain("2 denied");
+  });
+
+  it("OSPF: default reference 100 Mbps costs 10/1/1/1, reference 10 Gbps costs 1000/100/10/1; path cost at ref 10G", () => {
+    const d = ospfDemo();
+    expect(d.rows[0].costs).toEqual([10, 1, 1, 1]);
+    expect(d.rows[1].costs).toEqual([1000, 100, 10, 1]);
+    expect(d.path).toBe(10 + 100 + 10);
+    expect([d.dr, d.bdr]).toEqual(["R3", "R2"]); // highest router IDs at equal priority
+  });
+
+  it("Wi-Fi: channels 1, 6, 11 are 2412, 2437, 2462 MHz and do not overlap; 1 and 4 do", () => {
+    const d = wlanDemo();
+    expect(d.freqs).toEqual([2412, 2437, 2462]);
+    expect(d.clear).toBe(true);
+    expect(d.oneFour).toBe(true);
+    expect(d.clearCount).toBe(3);
+  });
+
+  it("load balancing: weights 5,1,1 split seven requests 5,1,1 and L7 routes by longest listed prefix", () => {
+    expect(lbDemo().split).toEqual([5, 1, 1]);
+    expect(l7Route("/api/users")).toBe("API POOL");
+    expect(l7Route("/img/logo.png")).toBe("IMAGE POOL");
+    expect(l7Route("/index.html")).toBe("WEB POOL");
+    expect(l7Route("/other")).toBe("WEB POOL");
+  });
+
+  it("sockets: backlog 1024 clamps to somaxconn 128, 1024 fds minus 8 = 1016, 10,000 x 1 MiB = 10,000 MiB, 50 us = 20,000/s", () => {
+    expect(socketDemo()).toEqual({ backlog: 128, conns: 1016, stackMiB: 10000, perSec: 20000 });
+    expect(lines(14, "socket-limits").join(" ")).toContain("1,016 connections");
+  });
+
+  it("every gym with a lesson still has a town, and the six new cards exist", () => {
+    const ids = Object.values(LESSONS).flat().map((l) => l.id);
+    for (const id of ["ipv6-slaac", "nat-pat", "ospf-cost-dr", "wlan-channels", "l4-vs-l7", "socket-limits"]) expect(ids).toContain(id);
   });
 });

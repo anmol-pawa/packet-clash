@@ -1,6 +1,6 @@
 import { etherChannelOutcome } from "@/lib/net/lab";
 import { encapsulate, totalBytes } from "@/game/engine/encap";
-import { fabricDemo, FABRIC_SPINES, FABRIC_LEAF_PORTS, FABRIC_SPINE_PORTS, bucketDemo, BUCKET_CAPACITY, BUCKET_RATE, BUCKET_TIMES, ringDemo, RING_KEYS, CHANNEL_MODES, stpDemo, ACL_DEMO_LINES, ACL_DEMO_PROBES, aclHit, CERT_CHAIN, DH_DEMO, BF_DEST, DHCP_DEMO, DNS_FLOW, HTTP_DEMO, BGP_CHAIN, CRC_DEMO, CTI_GRAPH, CWND_DEMO, HANDSHAKE_DEMO, WINDOW_DEMO, windowSends, ROUTE_DEMO, FRAG_DEMO, HAMMING_DEMO, LPM_DEMO, MAC_DEMO, SUBNET_DEMO, VLSM_DEMO } from "@/game/art/lessons";
+import { fabricDemo, ipv6Demo, natDemo, NAT_POOL, NAT_HOSTS, ospfDemo, wlanDemo, lbDemo, LB_WEIGHTS, LB_REQUESTS, socketDemo, SOCK_DEMO, V6_MAC, V6_PREFIX, FABRIC_SPINES, FABRIC_LEAF_PORTS, FABRIC_SPINE_PORTS, bucketDemo, BUCKET_CAPACITY, BUCKET_RATE, BUCKET_TIMES, ringDemo, RING_KEYS, CHANNEL_MODES, stpDemo, ACL_DEMO_LINES, ACL_DEMO_PROBES, aclHit, CERT_CHAIN, DH_DEMO, BF_DEST, DHCP_DEMO, DNS_FLOW, HTTP_DEMO, BGP_CHAIN, CRC_DEMO, CTI_GRAPH, CWND_DEMO, HANDSHAKE_DEMO, WINDOW_DEMO, windowSends, ROUTE_DEMO, FRAG_DEMO, HAMMING_DEMO, LPM_DEMO, MAC_DEMO, SUBNET_DEMO, VLSM_DEMO } from "@/game/art/lessons";
 import { URL_JOURNEY, connectRtts, journeyRtts } from "@/lib/net/journey";
 import { diffieHellman, TLS13_HANDSHAKE } from "@/lib/net/security";
 import { DHCP_DORA, dhcpTimers, dnsCost, pageLoadRtts } from "@/lib/net/application";
@@ -21,7 +21,7 @@ import { bandwidthDelayProduct, circuitUsers, probMoreThanActive, propagationDel
  * solvers the quiz uses (and checked in tests/lessons.test.ts).
  */
 
-export type Figure = "layers" | "encap" | "switching" | "delays" | "crc" | "hamming" | "csmacd" | "macLearn" | "subnet" | "vlsm" | "lpm" | "frag" | "dijkstra" | "bellman" | "cti" | "bgp" | "tcpflow" | "window" | "cwnd" | "dns" | "http" | "dora" | "tls" | "pki" | "dh" | "journey" | "budget" | "connect" | "acl" | "stp" | "channel" | "ring" | "bucket" | "fabric";
+export type Figure = "layers" | "encap" | "switching" | "delays" | "crc" | "hamming" | "csmacd" | "macLearn" | "subnet" | "vlsm" | "lpm" | "frag" | "dijkstra" | "bellman" | "cti" | "bgp" | "tcpflow" | "window" | "cwnd" | "dns" | "http" | "dora" | "tls" | "pki" | "dh" | "journey" | "budget" | "connect" | "acl" | "stp" | "channel" | "ring" | "bucket" | "fabric" | "ipv6" | "nat" | "ospf" | "wlan" | "lb" | "socket";
 
 export interface Lesson {
   id: string;
@@ -146,6 +146,13 @@ const fabricWorked = fabricDemo();
 const chanOutcome = (a: (typeof CHANNEL_MODES)[number], b: (typeof CHANNEL_MODES)[number]) => etherChannelOutcome(a, b);
 
 const encapLine = ENCAP_STEPS.map((s) => `${s.pdu} ${totalBytes(s)} B`).join(" → ");
+
+const v6Worked = ipv6Demo();
+const natWorked = natDemo();
+const ospfWorked = ospfDemo();
+const wlanWorked = wlanDemo();
+const lbWorked = lbDemo();
+const sockWorked = socketDemo();
 
 export const LESSONS: Record<number, Lesson[]> = {
   1: [
@@ -363,6 +370,46 @@ export const LESSONS: Record<number, Lesson[]> = {
         ],
       },
     },
+    {
+      id: "ipv6-slaac",
+      title: "IPv6: 128 bits and self-made addresses",
+      figure: "ipv6",
+      caption: "Blue is the /64 network prefix, orange the interface ID the host builds for itself.",
+      paras: [
+        "An IPv6 address is 128 bits, written as eight groups of four hex digits. Drop leading zeros in a group, and replace one run of all-zero groups (the longest, leftmost on a tie) with a double colon, once per address. A LAN is almost always a /64: the first 64 bits name the subnet, the last 64 are the interface ID. There is no broadcast and no fragmentation by routers; the header is a fixed 40 bytes.",
+        "A host can configure itself. It forms a link-local address in fe80::/10 from its interface ID, then listens for a router advertisement (RA) that carries the /64 prefix and default router. With SLAAC it appends its own interface ID: either EUI-64, which flips bit 7 of the MAC's first byte and inserts ff:fe in the middle, or a random one for privacy. DHCPv6 can add DNS servers or hand out addresses instead.",
+        "ARP is gone. Neighbour discovery sends a neighbour solicitation to the solicited-node multicast address ff02::1:ff plus the last 24 bits of the target, so only hosts sharing those bits wake up. Address types to recognise: global unicast (2000::/3), link-local (fe80::/10), unique local (fc00::/7, in practice fd00::/8), multicast (ff00::/8) and loopback (::1).",
+      ],
+      example: {
+        title: `MAC ${V6_MAC} on ${V6_PREFIX}::/64`,
+        lines: [
+          `EUI-64 interface ID: ${v6Worked.eui64}`,
+          `Link-local address: ${v6Worked.linkLocal}`,
+          `SLAAC global address: ${v6Worked.global}`,
+          `Solicited-node multicast: ${v6Worked.solicited}`,
+          `A /48 site prefix holds ${n(v6Worked.subnets)} /64 subnets; number 5 is ${v6Worked.subnet5}.`,
+        ],
+      },
+    },
+    {
+      id: "nat-pat",
+      title: "NAT and PAT: sharing public addresses",
+      figure: "nat",
+      caption: "The router rewrites the inside local address to an inside global one and remembers the pairing.",
+      paras: [
+        "Private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) cannot be routed on the internet, so a border router translates. Cisco's four terms name the address from two points of view: inside local is the host's private address, inside global is what the outside world sees for that host, and outside local and outside global are the remote host's address as seen inside and outside (usually identical).",
+        "Static NAT maps one private address to one public address, for a server that must be reachable. Dynamic NAT hands out addresses from a pool, one per active host, so when the pool is empty the next host is denied. PAT, also called overload, maps many hosts to one public address and tells their flows apart by source port. That is what a home router does, and it is why `overload` appears in the config.",
+        "On the router you mark the inside and outside interfaces, define which source addresses may be translated (an ACL), then bind them to an interface address or a pool. NAT breaks the end-to-end model: inbound connections need a static entry or port forward, and some protocols embed addresses in their payload. IPv6 removes the shortage that made NAT necessary.",
+      ],
+      example: {
+        title: "One flow and one pool",
+        lines: [
+          `Inside local ${natWorked.entry.insideLocal} leaves as inside global ${natWorked.entry.insideGlobal}, talking to ${natWorked.entry.outsideGlobal}.`,
+          `A pool from ${NAT_POOL[0]} to ${NAT_POOL[1]} holds ${natWorked.pool} addresses.`,
+          `Without overload, ${NAT_HOSTS} active hosts leave ${natWorked.denied} denied; with PAT all ${NAT_HOSTS} share one address.`,
+        ],
+      },
+    },
   ],
   4: [
     {
@@ -433,6 +480,26 @@ export const LESSONS: Record<number, Lesson[]> = {
         lines: [
           ...BGP_CHAIN.slice(1).map((asn, i) => `AS${asn} receives AS_PATH ${bgpPaths[i].join(" ")}.`),
           `If AS${BGP_CHAIN[BGP_CHAIN.length - 1]} passed it on to AS${BGP_CHAIN[0]}, the path would be ${bgpLoop.join(" ")}. It contains AS${BGP_CHAIN[0]}, so AS${BGP_CHAIN[0]} ${acceptsAsPath(BGP_CHAIN[0], bgpLoop) ? "accepts" : "rejects"} it.`,
+        ],
+      },
+    },
+    {
+      id: "ospf-cost-dr",
+      title: "OSPF: cost, neighbours and the DR",
+      figure: "ospf",
+      caption: "The default reference bandwidth makes every link from 100 Mbps up cost 1; raising it separates them.",
+      paras: [
+        "OSPF is a link-state protocol: every router in an area floods descriptions of its links, builds the same map, and runs Dijkstra to find the cheapest path. Area 0 is the backbone and other areas attach to it. Interface cost is the reference bandwidth divided by the link bandwidth, rounded down and never below 1. The default reference is 100 Mbps, so 100 Mbps, 1 Gbps and 10 Gbps links all cost 1. Set the same `auto-cost reference-bandwidth` on every router if you want faster links to win.",
+        "Neighbours find each other with Hello packets (every 10 seconds on Ethernet, dead after 40), agree on area, timers and authentication, then walk Down, Init, 2-Way, ExStart, Exchange, Loading and Full. On a multi-access LAN, routers become Full only with the designated router (DR) and backup (BDR), which cuts the adjacencies from n(n-1)/2 to about 2n. Other routers stay at 2-Way with each other. Point-to-point links elect nobody.",
+        "The election looks at interface priority first (default 1, 0 means never), then router ID. The router ID is the manual `router-id`, else the highest loopback address, else the highest address on an active interface. The election is not pre-emptive: a router with a higher priority that joins later waits for the current DR to fail. OSPF routes carry administrative distance 110.",
+      ],
+      example: {
+        title: "Costs and a three-router LAN",
+        lines: [
+          `Reference 100 Mbps: 10 Mbps costs ${ospfWorked.rows[0].costs[0]}, then ${ospfWorked.rows[0].costs.slice(1).join(", ")} for 100 Mbps, 1 Gbps and 10 Gbps.`,
+          `Reference 10,000 Mbps: ${ospfWorked.rows[1].costs.join(", ")}.`,
+          `Path of 1 Gbps, 100 Mbps, 1 Gbps at that reference: ${ospfWorked.path}.`,
+          `R1, R2 and R3 all have priority 1 and router IDs 1.1.1.1 to 3.3.3.3, so ${ospfWorked.dr} is the DR and ${ospfWorked.bdr} the BDR.`,
         ],
       },
     },
@@ -709,6 +776,25 @@ export const LESSONS: Record<number, Lesson[]> = {
         ],
       },
     },
+    {
+      id: "wlan-channels",
+      title: "Wi-Fi: channels, APs and controllers",
+      figure: "wlan",
+      caption: "Each hump is a 22 MHz-wide 2.4 GHz channel; only 1, 6 and 11 stand clear of each other.",
+      paras: [
+        "A wireless LAN shares the air, so devices take turns (CSMA/CA, listen first and back off, because a radio cannot hear a collision while sending). An access point (AP) advertises an SSID, the network name; each radio has its own BSSID. A client scans, authenticates, associates, then sends frames that the AP bridges onto the wired VLAN mapped to that SSID.",
+        "In 2.4 GHz the channel centres are 5 MHz apart but a channel is about 22 MHz wide, so neighbours overlap. In the common North American plan only channels 1, 6 and 11 are clear of each other. 5 GHz has many more 20 MHz channels, so plans there are easier, and Wi-Fi 6 (802.11ax) works in both bands. Co-channel APs far apart still share airtime, so channel and power plans matter.",
+        "Autonomous APs are configured one by one. A lightweight AP joins a wireless LAN controller (WLC) over a CAPWAP tunnel (UDP 5246 for control, 5247 for data) and takes its SSIDs, channels and power from it; the controller also handles roaming between APs. Secure the network with WPA2 or WPA3 (personal uses a shared passphrase, enterprise authenticates each user with 802.1X and a RADIUS server) rather than open or WEP.",
+      ],
+      example: {
+        title: "Channel arithmetic in 2.4 GHz",
+        lines: [
+          `Centres of channels 1, 6 and 11: ${wlanWorked.freqs.join(", ")} MHz, 25 MHz apart.`,
+          `Channels 1 and 6 overlap: ${wlanWorked.clear ? "no" : "yes"}. Channels 1 and 4 overlap: ${wlanWorked.oneFour ? "yes" : "no"}.`,
+          `Clear channels from a plan of 1 to 11: ${wlanWorked.clearCount}.`,
+        ],
+      },
+    },
   ],
   14: [
     {
@@ -749,6 +835,45 @@ export const LESSONS: Record<number, Lesson[]> = {
         ],
       },
     },
+    {
+      id: "l4-vs-l7",
+      title: "Load balancers: L4 versus L7",
+      figure: "lb",
+      caption: "L4 chooses from addresses and ports. L7 reads the request and routes by path or host.",
+      paras: [
+        "A layer 4 load balancer works on TCP or UDP flows. It sees addresses and ports, picks a backend with a policy (round robin, weighted, least connections, a hash of the client address) and forwards the whole flow there, either by rewriting addresses or by proxying the connection. It never parses the payload, so it is fast and carries any protocol, and TLS can pass through untouched to the backends.",
+        "A layer 7 load balancer terminates the client connection, reads the HTTP request and opens its own connection to a backend. That lets it route by host name or path, pin a user by cookie, retry another backend, terminate TLS, compress, cache and apply WAF rules. The price is more CPU and memory per request, and the backend sees the balancer's address unless it reads X-Forwarded-For or the PROXY protocol header.",
+        "Both run health checks and stop sending to a backend that fails them. Big sites often chain them: an anycast or L4 tier spreads flows across a fleet of L7 proxies, which route to services. Choose L4 for raw TCP or UDP, databases and end-to-end TLS; choose L7 when the decision needs the request.",
+      ],
+      example: {
+        title: "Weights 5, 1, 1 over seven requests",
+        lines: [
+          `Smooth weighted round robin sends ${LB_REQUESTS} requests to backends 1, 2 and 3 as ${lbWorked.split.join(", ")}.`,
+          ...lbWorked.routes.map(([path, pool]) => `L7 sends ${path} to the ${pool.toLowerCase()}.`),
+          `The L4 split used only addresses and ports (weights ${LB_WEIGHTS.join(", ")}); the L7 routes needed the HTTP path.`,
+        ],
+      },
+    },
+    {
+      id: "socket-limits",
+      title: "Sockets: calls, queues and limits",
+      figure: "socket",
+      caption: "The server listens and accepts; the client connects. Limits decide how many connections a process holds.",
+      paras: [
+        "A TCP server calls socket, bind to its port, listen and then accept in a loop; each accept returns a new socket for one client, while the listening socket keeps waiting. A client calls socket and connect, which triggers the three-way handshake, then reads and writes. UDP skips listen and accept: one socket sends and receives datagrams from anyone.",
+        "Two queues sit behind listen. Half-open connections wait in the SYN queue, finished handshakes wait in the accept queue until the program calls accept. The backlog argument sizes the accept queue but Linux clamps it to net.core.somaxconn, so asking for more does nothing. When the queue fills, new connections are dropped or reset and clients see timeouts under a burst.",
+        "Every socket is a file descriptor, so `ulimit -n` caps connections per process. One thread per connection needs a stack for each, which gets expensive at tens of thousands of clients; an event loop on epoll watches many sockets in one thread and only does work when one is ready. That is the C10K idea behind nginx, Node.js and most modern servers, and its limit is CPU time per request.",
+      ],
+      example: {
+        title: "Limits worked from the figure",
+        lines: [
+          `listen(${n(SOCK_DEMO.backlog)}) with somaxconn ${SOCK_DEMO.somaxconn} gives an accept queue of ${sockWorked.backlog}.`,
+          `${n(SOCK_DEMO.fdLimit)} descriptors, ${SOCK_DEMO.reserved} already used: ${n(sockWorked.conns)} connections.`,
+          `${n(SOCK_DEMO.threads)} threads with ${n(SOCK_DEMO.stackKiB)} KiB stacks reserve ${n(sockWorked.stackMiB)} MiB.`,
+          `One event loop at ${SOCK_DEMO.microsPerReq} microseconds per request serves ${n(sockWorked.perSec)} requests per second.`,
+        ],
+      },
+    },
   ],
   15: [
     {
@@ -785,4 +910,4 @@ export function markLessonsSeen(seen: readonly number[], gym: number): number[] 
 }
 
 // exported for tests
-export const WORKED = { aclVerdicts, krCircuit, krOverload, dTrans, dProp, bdp, crcRes, crcRecv, hamFlipped, hamSyndrome, cdMinBits, subNets, vlsmPlan, lpmWinner, lpmMatches, fragList, dijSteps, dijRes, bfRounds, ctiPlain, ctiPoison, bgpPaths, hsSegs, dataAck, gbnSends, srSends, gbnCount, srCount, uStop, uThree, pipeWindow, cw };
+export const WORKED = { v6Worked, natWorked, ospfWorked, wlanWorked, lbWorked, sockWorked, aclVerdicts, krCircuit, krOverload, dTrans, dProp, bdp, crcRes, crcRecv, hamFlipped, hamSyndrome, cdMinBits, subNets, vlsmPlan, lpmWinner, lpmMatches, fragList, dijSteps, dijRes, bfRounds, ctiPlain, ctiPoison, bgpPaths, hsSegs, dataAck, gbnSends, srSends, gbnCount, srCount, uStop, uThree, pipeWindow, cw };

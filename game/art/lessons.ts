@@ -13,7 +13,12 @@ import { computeStp, effectivePriority, stpPortCost, type PortRole, type StpBrid
 import { etherChannelOutcome, type ChannelOutcome } from "@/lib/net/lab";
 import { tokenBucket } from "@/lib/net/ratelimit";
 import { leafSpine, oversubscription } from "@/lib/net/datacenter";
-import { buildRing, ringHash, ringLookup, ringMoved } from "@/lib/net/loadbalance";
+import { buildRing, ringHash, ringLookup, ringMoved, weightedRoundRobin } from "@/lib/net/loadbalance";
+import { eui64Text, linkLocalFromMac, slaacAddress, solicitedNode, subnet64, subnetCount64 } from "@/lib/net/ipv6addr";
+import { ospfCost, pathCost, electDr } from "@/lib/net/ospf";
+import { natEntry, natPoolSize, dynamicNatDenied } from "@/lib/net/ipservices";
+import { channel24Freq, channelsOverlap24, maxNonOverlapping24 } from "@/lib/net/wireless";
+import { CLIENT_CALLS, SERVER_CALLS, effectiveBacklog, loopRequestsPerSec, maxConnections, threadStackMiB } from "@/lib/net/sockets";
 import type { SpriteDef } from "@/lib/pixel";
 import { chipRamp } from "./headers";
 import { MICRO_H, microRows, microWidth } from "./microFont";
@@ -1831,5 +1836,278 @@ export function fabricFigure(): SpriteDef {
   c.text(8, 100, `${FABRIC_LEAF_PORTS} PORT LEAF ${d.downPerLeaf} DOWN ${FABRIC_SPINES} UP`, DIM);
   c.text(8, 108, `${d.leaves} LEAVES ${d.servers} SERVERS`, "#6fe3a0");
   c.text(8, 116, `OVERSUB ${d.ratio.toFixed(2)} TO 1`, "#ffd257");
+  return c.sprite();
+}
+
+/**
+ * IPv6 card: a /64 splits an address into network and interface-ID halves; SLAAC
+ * builds the interface ID from the MAC (EUI-64). Values come from `ipv6addr`.
+ */
+export const V6_MAC = "00:1A:2B:3C:4D:5E";
+export const V6_PREFIX = "2001:db8:acad:1";
+
+export function ipv6Demo() {
+  return {
+    eui64: eui64Text(V6_MAC),
+    linkLocal: linkLocalFromMac(V6_MAC),
+    global: slaacAddress(V6_PREFIX, V6_MAC),
+    solicited: solicitedNode(slaacAddress(V6_PREFIX, V6_MAC)),
+    subnet5: subnet64("2001:db8:acad", 5),
+    subnets: subnetCount64(48),
+  };
+}
+
+export function ipv6Figure(): SpriteDef {
+  const c = new Canvas(160, 100);
+  c.panel();
+  c.ctext(80, 4, "IPV6 SLAAC", INK);
+  const d = ipv6Demo();
+  const groups = ["2001", "0DB8", "ACAD", "0001", "021A", "2BFF", "FE3C", "4D5E"];
+  groups.forEach((g, i) => {
+    const x = 5 + i * 19;
+    const net = i < 4;
+    c.rect(x, 14, 18, 10, OUTLINE);
+    c.rect(x + 1, 15, 16, 8, net ? "#5cc8ff" : "#ffb35c");
+    c.hline(x + 1, 15, 16, net ? "#a8e4ff" : "#ffd9a0");
+    c.ctext(x + 9, 17, g, OUTLINE);
+  });
+  c.hline(5, 27, 75, "#5cc8ff");
+  c.hline(81, 27, 75, "#ffb35c");
+  c.ctext(42, 31, "PREFIX 64 BITS", "#5cc8ff");
+  c.ctext(118, 31, "INTERFACE ID 64", "#ffb35c");
+  c.text(6, 42, `MAC ${V6_MAC.replace(/:/g, "")}`, DIM);
+  c.text(6, 50, "FLIP BIT 7 AND INSERT FFFE", INK);
+  c.text(6, 58, `ID ${d.eui64.toUpperCase()}`, "#ffb35c");
+  c.text(6, 70, `LINK LOCAL ${d.linkLocal.toUpperCase()}`, "#6fe3a0");
+  c.text(6, 78, `SOLICITED ${d.solicited.toUpperCase()}`, DIM);
+  c.text(6, 90, `A /48 HOLDS ${d.subnets.toLocaleString("en-US")} SUBNETS OF /64`, "#ffd257");
+  return c.sprite();
+}
+
+/**
+ * NAT card: inside local vs inside global addresses, and why a dynamic pool
+ * without overload runs out. Terms from `natEntry`, pool maths from `natPoolSize`.
+ */
+export const NAT_POOL = ["203.0.113.10", "203.0.113.12"] as const;
+export const NAT_HOSTS = 5;
+
+export function natDemo() {
+  const pool = natPoolSize(NAT_POOL[0], NAT_POOL[1]);
+  return {
+    entry: natEntry("192.168.1.10", 51000, "203.0.113.5", "198.51.100.7", 443),
+    pool,
+    denied: dynamicNatDenied(pool, NAT_HOSTS),
+  };
+}
+
+export function natFigure(): SpriteDef {
+  const c = new Canvas(160, 112);
+  c.panel();
+  c.ctext(80, 4, "NAT AND PAT", INK);
+  const d = natDemo();
+  const box = (x: number, label: string, col: string) => {
+    c.rect(x, 14, 40, 14, OUTLINE);
+    c.rect(x + 1, 15, 38, 12, col);
+    c.hline(x + 1, 15, 38, INK);
+    c.ctext(x + 20, 19, label, OUTLINE);
+  };
+  box(4, "INSIDE", "#6fe3a0");
+  box(60, "ROUTER", "#ffb35c");
+  box(116, "OUTSIDE", "#5cc8ff");
+  c.hline(44, 21, 16, DIM);
+  c.hline(100, 21, 16, DIM);
+  c.text(6, 34, "INSIDE LOCAL", "#6fe3a0");
+  c.text(80, 34, d.entry.insideLocal, INK);
+  c.text(6, 42, "INSIDE GLOBAL", "#ffb35c");
+  c.text(80, 42, d.entry.insideGlobal, INK);
+  c.text(6, 50, "OUTSIDE GLOBAL", "#5cc8ff");
+  c.text(80, 50, d.entry.outsideGlobal, INK);
+  c.text(6, 62, "PAT SHARES ONE ADDRESS", DIM);
+  c.text(6, 70, "AND TELLS HOSTS APART BY PORT", DIM);
+  c.text(6, 82, `POOL ${NAT_POOL[0]} TO .12 IS ${d.pool}`, INK);
+  c.text(6, 90, `${NAT_HOSTS} HOSTS WITHOUT OVERLOAD`, INK);
+  c.text(6, 98, `${d.denied} ARE DENIED`, "#e0564c");
+  return c.sprite();
+}
+
+/**
+ * OSPF card: cost = reference bandwidth / link bandwidth (default reference
+ * 100 Mbps, floored at 1), the best path is the lowest cost sum, and a LAN
+ * elects a DR and BDR by priority then router ID. All from `lib/net/ospf`.
+ */
+export const OSPF_LINKS_MBPS = [10, 100, 1000, 10000] as const;
+export const OSPF_REFERENCES = [100, 10000] as const;
+
+export function ospfDemo() {
+  const rows = OSPF_REFERENCES.map((ref) => ({ ref, costs: OSPF_LINKS_MBPS.map((m) => ospfCost(m, ref)) }));
+  const path = pathCost([ospfCost(1000, 10000), ospfCost(100, 10000), ospfCost(1000, 10000)]);
+  const elected = electDr([
+    { name: "R1", routerId: "1.1.1.1", priority: 1 },
+    { name: "R2", routerId: "2.2.2.2", priority: 1 },
+    { name: "R3", routerId: "3.3.3.3", priority: 1 },
+  ]);
+  return { rows, path, dr: elected.dr?.name ?? "", bdr: elected.bdr?.name ?? "" };
+}
+
+export function ospfFigure(): SpriteDef {
+  const c = new Canvas(160, 112);
+  c.panel();
+  c.ctext(80, 4, "OSPF COST AND DR", INK);
+  const d = ospfDemo();
+  c.text(6, 14, "LINK MBPS", DIM);
+  OSPF_LINKS_MBPS.forEach((m, i) => c.text(62 + i * 24, 14, String(m), INK));
+  d.rows.forEach((r, j) => {
+    c.text(6, 24 + j * 10, `REF ${r.ref}`, j === 0 ? "#e0564c" : "#6fe3a0");
+    r.costs.forEach((v, i) => c.text(62 + i * 24, 24 + j * 10, String(v), INK));
+  });
+  c.text(6, 46, "DEFAULT REF GIVES 1 AT 100M AND UP", "#e0564c");
+  c.text(6, 54, `1G 100M 1G PATH COST ${d.path} AT REF 10G`, INK);
+  const names = ["R1", "R2", "R3"];
+  names.forEach((n, i) => {
+    const x = 18 + i * 52;
+    const role = n === d.dr ? "DR" : n === d.bdr ? "BDR" : "DROTHER";
+    const col = n === d.dr ? "#ffd257" : n === d.bdr ? "#ffb35c" : "#5cc8ff";
+    c.rect(x, 66, 28, 12, OUTLINE);
+    c.rect(x + 1, 67, 26, 10, col);
+    c.ctext(x + 14, 70, n, OUTLINE);
+    c.vline(x + 14, 78, 6, DIM);
+    c.ctext(x + 14, 90, role, col);
+  });
+  c.hline(18, 84, 120, DIM);
+  c.text(6, 100, "TIE ON PRIORITY SO HIGHEST ID WINS", DIM);
+  return c.sprite();
+}
+
+/**
+ * Wireless card: 2.4 GHz channels are 5 MHz apart but about 22 MHz wide, so only
+ * channels 1, 6 and 11 are clear of each other. Overlap comes from `lib/net/wireless`.
+ */
+export const WLAN_CHANNELS = [1, 6, 11] as const;
+
+export function wlanDemo() {
+  return {
+    freqs: WLAN_CHANNELS.map(channel24Freq),
+    clear: !channelsOverlap24(1, 6) && !channelsOverlap24(6, 11) && !channelsOverlap24(1, 11),
+    oneFour: channelsOverlap24(1, 4),
+    clearCount: maxNonOverlapping24(11),
+  };
+}
+
+export function wlanFigure(): SpriteDef {
+  const c = new Canvas(160, 100);
+  c.panel();
+  c.ctext(80, 4, "2.4 GHZ CHANNELS", INK);
+  const d = wlanDemo();
+  const px = (mhz: number) => Math.round(8 + (mhz - 2401) * 1.9);
+  const cols = ["#5cc8ff", "#6fe3a0", "#ffb35c"];
+  WLAN_CHANNELS.forEach((ch, i) => {
+    const f = d.freqs[i];
+    const x0 = px(f - 11);
+    const x1 = px(f + 11);
+    for (let y = 0; y < 28; y++) {
+      const t = (y / 27) * 0.5;
+      const inset = Math.round(t * (x1 - x0) * 0.35);
+      c.hline(x0 + inset, 16 + y, x1 - x0 - inset * 2, cols[i]);
+    }
+    c.ctext(Math.round((x0 + x1) / 2), 48, `CH ${ch}`, cols[i]);
+    c.ctext(Math.round((x0 + x1) / 2), 56, `${f}`, DIM);
+  });
+  c.hline(8, 45, 144, DIM);
+  c.text(6, 68, `CH 1 AND 6 OVERLAP ${channelsOverlap24(1, 6) ? "YES" : "NO"}`, d.clear ? "#6fe3a0" : "#e0564c");
+  c.text(6, 76, `CH 1 AND 4 OVERLAP ${d.oneFour ? "YES" : "NO"}`, "#e0564c");
+  c.text(6, 86, `${d.clearCount} CLEAR CHANNELS IN THE 1 TO 11 PLAN`, INK);
+  return c.sprite();
+}
+
+/**
+ * Load-balancer card: L4 sees only addresses and ports, so it spreads flows
+ * (here weighted round robin, weights 5 1 1); L7 reads the HTTP request and routes
+ * by host or path. The split comes from `weightedRoundRobin`.
+ */
+export const LB_WEIGHTS = [5, 1, 1] as const;
+export const LB_REQUESTS = 7;
+export const L7_RULES: readonly [string, string][] = [
+  ["/api/", "API POOL"],
+  ["/img/", "IMAGE POOL"],
+  ["/", "WEB POOL"],
+];
+
+/** Rules are tried in order, most specific first; the first path prefix that matches picks the pool. */
+export function l7Route(path: string): string {
+  return L7_RULES.find(([prefix]) => path.startsWith(prefix))?.[1] ?? "WEB POOL";
+}
+
+export function lbDemo() {
+  const picks = weightedRoundRobin(LB_WEIGHTS, LB_REQUESTS);
+  const split = LB_WEIGHTS.map((_, i) => picks.filter((p) => p === i).length);
+  return { split, routes: ["/api/users", "/img/logo.png", "/index.html"].map((p) => [p, l7Route(p)] as const) };
+}
+
+export function lbFigure(): SpriteDef {
+  const c = new Canvas(160, 108);
+  c.panel();
+  c.ctext(80, 4, "L4 VERSUS L7", INK);
+  const d = lbDemo();
+  c.text(6, 14, "L4 SEES IP AND PORT", "#5cc8ff");
+  c.text(6, 22, `WEIGHTS ${LB_WEIGHTS.join(" ")} OVER ${LB_REQUESTS} REQUESTS`, INK);
+  d.split.forEach((n, i) => {
+    const x = 10 + i * 48;
+    c.rect(x, 30, 40, 10, OUTLINE);
+    const w = Math.min(38, 8 * n);
+    c.rect(x + 1, 31, w, 8, "#5cc8ff");
+    c.hline(x + 1, 31, w, "#a8e4ff");
+    c.hline(x + 1, 38, w, "#2d7fa8");
+    c.text(x + 2, 42, `B${i + 1} GETS ${n}`, DIM);
+  });
+  c.hline(6, 54, 148, DIM, 2);
+  c.text(6, 60, "L7 READS THE HTTP REQUEST", "#ffb35c");
+  d.routes.forEach(([path, pool], i) => {
+    c.text(6, 70 + i * 9, path.toUpperCase(), INK);
+    c.rect(76, 68 + i * 9, 60, 8, "#4a3f8f");
+    c.hline(76, 68 + i * 9, 60, "#8f86c4");
+    c.text(80, 70 + i * 9, `TO ${pool}`, "#ffb35c");
+  });
+  c.text(6, 98, "L7 CAN TERMINATE TLS AND REWRITE", DIM);
+  return c.sprite();
+}
+
+/**
+ * Sockets card: the call order on each side and the limits an interview asks about
+ * (backlog clamp, descriptor limit, thread stacks versus one event loop).
+ */
+export const SOCK_DEMO = { backlog: 1024, somaxconn: 128, fdLimit: 1024, reserved: 8, threads: 10_000, stackKiB: 1024, microsPerReq: 50 } as const;
+
+export function socketDemo() {
+  return {
+    backlog: effectiveBacklog(SOCK_DEMO.backlog, SOCK_DEMO.somaxconn),
+    conns: maxConnections(SOCK_DEMO.fdLimit, SOCK_DEMO.reserved),
+    stackMiB: threadStackMiB(SOCK_DEMO.threads, SOCK_DEMO.stackKiB),
+    perSec: loopRequestsPerSec(SOCK_DEMO.microsPerReq),
+  };
+}
+
+export function socketFigure(): SpriteDef {
+  const c = new Canvas(160, 124);
+  c.panel();
+  c.ctext(80, 4, "TCP SOCKET CALLS", INK);
+  const d = socketDemo();
+  c.text(6, 13, "SERVER", "#ffb35c");
+  c.text(88, 13, "CLIENT", "#5cc8ff");
+  SERVER_CALLS.forEach((call, i) => {
+    c.rect(4, 20 + i * 9, 72, 8, OUTLINE);
+    c.rect(5, 21 + i * 9, 70, 6, "#4a3f8f");
+    c.text(8, 22 + i * 9, call.replaceAll("()", "").replace(" / ", "/").toUpperCase(), INK);
+  });
+  CLIENT_CALLS.forEach((call, i) => {
+    c.rect(86, 20 + i * 9, 70, 8, OUTLINE);
+    c.rect(87, 21 + i * 9, 68, 6, "#2d7fa8");
+    c.text(90, 22 + i * 9, call.replaceAll("()", "").replace(" / ", "/").toUpperCase(), INK);
+  });
+  c.hline(76, 37, 10, "#6fe3a0");
+  c.text(6, 78, `BACKLOG ${SOCK_DEMO.backlog} CLAMPED TO ${d.backlog}`, INK);
+  c.text(6, 86, `${SOCK_DEMO.fdLimit} FDS MINUS ${SOCK_DEMO.reserved} IS ${d.conns} CONNECTIONS`, INK);
+  c.text(6, 94, `${SOCK_DEMO.threads.toLocaleString("en-US")} THREADS AT 1 MIB IS ${d.stackMiB.toLocaleString("en-US")} MIB`, "#e0564c");
+  c.text(6, 102, `LOOP AT ${SOCK_DEMO.microsPerReq} US EACH IS ${d.perSec.toLocaleString("en-US")} PER SEC`, "#6fe3a0");
+  c.text(6, 112, "MIB IS MEBIBYTE. KEEP THE LOOP FAST.", DIM);
   return c.sprite();
 }
