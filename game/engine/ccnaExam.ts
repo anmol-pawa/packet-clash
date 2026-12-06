@@ -40,7 +40,7 @@ const RULES: readonly (readonly [DomainId, RegExp])[] = [
   ["services", /^(nat-|ntp-|ftp-|dhcp-(relay|giaddr)|dns-client|snmp-|syslog-|qos-|gen-ccna-(natterm|natpool|ntp|syslog|dscp))/],
   ["connectivity", /^(iprt-|ospf-|eigrp-|fhrp-|hsrp-|glbp-|gen-(route-select|ad-compare|floating-ad|ospf-|eigrp-)|gen-ccna-hsrp)/],
   ["access", /^(stp-|rstp-|etherchannel-|router-on-a-stick|native-vlan|dtp-|cdp-|lldp-|wlan-(ap-modes|capwap|roaming)|gen-ccna-(stp|etherchannel))/],
-  ["fundamentals", /^(ccna-|wan-|v6-|wlan-|gen-(poe|cable|frame|ping|traceroute)|gen-ccna-(eui64|v6|wlan))/],
+  ["fundamentals", /^(ccna-|fresh-ccna|wan-|v6-|wlan-|gen-(poe|cable|frame|ping|traceroute)|gen-ccna-(eui64|v6|wlan))/],
 ];
 
 /** The blueprint domain a CCNA card or generator belongs to, or undefined for other topics. */

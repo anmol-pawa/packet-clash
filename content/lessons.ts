@@ -1,3 +1,4 @@
+import { FRESHNESS_STAMP } from "@/content/freshness";
 import { etherChannelOutcome } from "@/lib/net/lab";
 import { encapsulate, totalBytes } from "@/game/engine/encap";
 import { fabricDemo, ipv6Demo, natDemo, NAT_POOL, NAT_HOSTS, ospfDemo, wlanDemo, lbDemo, LB_WEIGHTS, LB_REQUESTS, socketDemo, SOCK_DEMO, V6_MAC, V6_PREFIX, FABRIC_SPINES, FABRIC_LEAF_PORTS, FABRIC_SPINE_PORTS, bucketDemo, BUCKET_CAPACITY, BUCKET_RATE, BUCKET_TIMES, ringDemo, RING_KEYS, CHANNEL_MODES, stpDemo, ACL_DEMO_LINES, ACL_DEMO_PROBES, aclHit, CERT_CHAIN, DH_DEMO, BF_DEST, DHCP_DEMO, DNS_FLOW, HTTP_DEMO, BGP_CHAIN, CRC_DEMO, CTI_GRAPH, CWND_DEMO, HANDSHAKE_DEMO, WINDOW_DEMO, windowSends, ROUTE_DEMO, FRAG_DEMO, HAMMING_DEMO, LPM_DEMO, MAC_DEMO, SUBNET_DEMO, VLSM_DEMO } from "@/game/art/lessons";
@@ -708,6 +709,7 @@ export const LESSONS: Record<number, Lesson[]> = {
       paras: [
         `TCP needs one round trip for its handshake and TLS 1.2 adds two more, ${connectRtts("tcp-tls12")} in all. TLS 1.3 trims its own handshake to one, so TCP with TLS 1.3 takes ${connectRtts("tcp-tls13")}. The request then costs one more round trip.`,
         "QUIC runs over UDP and builds reliability, congestion control and TLS 1.3 into one protocol, so the transport and crypto handshakes happen together in a single round trip. Resuming a known server can send the request along with the first packet (0-RTT), at the price of replay risk for non-idempotent requests. QUIC streams are independent, which removes TCP's head-of-line blocking, and a connection ID lets it survive a change of IP address. HTTP/3 is HTTP over QUIC.",
+        `Two newer TLS features, ${FRESHNESS_STAMP}: Encrypted Client Hello (RFC 9849) hides the real server name by encrypting the inner ClientHello, using a key published in a DNS HTTPS record; and browsers offer a hybrid X25519 + ML-KEM-768 key exchange so recorded traffic stays safe from a future quantum computer. About four in ten websites already answer over HTTP/3, so the TCP fallback still matters.`,
       ],
       example: {
         title: "Round trips before the request can be sent",

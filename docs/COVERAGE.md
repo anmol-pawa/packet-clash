@@ -90,9 +90,10 @@ _Typical big-tech, startup and remote loops; the freshness pass (box 7.3) dates 
 | TCP internals: handshake, teardown, TIME_WAIT, flow and congestion control | `tcp-connection`, `sliding-window`, `congestion-control` | 27 (handshake, time, flow, fast, aimd, gbn, tp) | 8 | strong |
 | UDP, QUIC and HTTP/3, head-of-line blocking | `http-versions`, `tls-quic` | 6 (http, udp) | 2 | strong |
 | DNS in depth: caching, TTL, resolvers, amplification | `dns-resolution` | 7 (dns) | 3 | strong |
-| TLS, certificates and PKI | `tls-handshake`, `cert-chain`, `diffie-hellman` | 9 (tls13, sym, hybrid, cert, hash, mac, https) | 3 | strong |
+| TLS, certificates and PKI | `tls-handshake`, `cert-chain`, `diffie-hellman` | 24 (tls13, sym, hybrid, cert, hash, mac, https, fresh) | 3 | strong |
 | Load balancing, consistent hashing, health checks | `consistent-hash-ring`, `l4-vs-l7` | 21 (lb) | 5 | strong |
 | CDNs, caching and anycast | none | 41 (lb, sd, cdn) | 3 | ok |
+| Time-sensitive facts, dated: HTTP/3 and IPv6 adoption, ECH, post-quantum TLS, RPKI, CCNA blueprint version | none | 15 (fresh) | 0 | thin |
 | Rate limiting and resilience: token bucket, backoff, circuit breaker | `token-bucket` | 22 (rl) | 5 | strong |
 | Real-time media and push: WebRTC, RTP, WebSocket, polling | none | 22 (rt) | 6 | ok |
 
@@ -114,4 +115,3 @@ _As above._
 ## Known holes
 
 - **Wireless architectures: autonomous, lightweight, cloud AP modes, WLC**: AP modes and WLC connections have only a handful of cards: box 7.2c.
-- **TLS, certificates and PKI**: TLS Encrypted Client Hello and post-quantum key exchange are not covered yet: box 7.3.
