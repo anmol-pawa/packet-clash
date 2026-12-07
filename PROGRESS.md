@@ -973,3 +973,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 878 tests, `build:pages` (183 files precached; the known advisory stop hit first, retry passed). Only text content changed, so no screenshots.
 - Known gaps: cards cite coarse figures from secondary sources; re-check them against Cisco, W3Techs, Google, NIST RPKI Monitor at the next freshness pass. No Python or UI change.
 - Next: 8.1 network simulator engine.
+
+## 2026-12-07: 8.1a Simulator model and L2
+- Main was green locally, lock taken and released. No Actions API access in this session (no `add_repo` tool; repos were already cloned), so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** `lib/net/sim/model.ts` (hosts, switches, interfaces, cables, access/trunk port modes, deterministic MACs) and `lib/net/sim/l2.ts` (frame engine: per-VLAN MAC learning, flood vs unicast, 802.1Q tagging with native VLAN, allowed-VLAN pruning, ARP request/reply with cache, event trace, step limit that catches switch loops).
+- **Tests** (`tests/simL2.test.ts`, 13): ARP flood and unicast reply, learning on both sides, VLAN isolation, trunk carry and pruning, native VLAN mismatch leak, tagged frame on access port dropped, down interface, no cable, loop guard, duplicate cabling. 891 tests total.
+- Verified: lint, typecheck, 891 tests, `build:pages` (183 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
+- Known gaps: no STP, so loops hit the step limit; no IP forwarding yet.
+- Next: 8.1b L3 and ICMP (routers, longest-prefix match via `lib/net/iproute`, TTL, echo/unreachable/time-exceeded, traceroute).

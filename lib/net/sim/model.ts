@@ -1,0 +1,150 @@
+// Network simulator model (8.1a): hosts, switches, interfaces, cables.
+// Pure and deterministic: no DOM, no randomness, no clocks.
+import { formatIp, maskOf, parseIp } from "../ipv4";
+
+export type PortMode = { kind: "access"; vlan: number } | { kind: "trunk"; native: number; allowed: readonly number[] | "all" };
+
+export interface Iface {
+  name: string;
+  mac: string;
+  up: boolean;
+  /** Layer 3 address (hosts, routers). */
+  ip?: number;
+  prefix?: number;
+  /** Layer 2 behaviour (switch ports). */
+  mode: PortMode;
+}
+
+export type DeviceKind = "host" | "switch";
+
+export interface Device {
+  name: string;
+  kind: DeviceKind;
+  ifaces: Iface[];
+  /** Host: default gateway. */
+  gateway?: number;
+  /** Host: ARP cache, ip -> mac. */
+  arp: Map<number, string>;
+  /** Switch: MAC table keyed `${vlan}/${mac}` -> port name. */
+  macTable: Map<string, string>;
+}
+
+export interface Endpoint { device: string; iface: string }
+export interface Cable { a: Endpoint; b: Endpoint }
+
+export interface Network {
+  devices: Map<string, Device>;
+  cables: Cable[];
+  nextMac: number;
+}
+
+export function createNetwork(): Network {
+  return { devices: new Map(), cables: [], nextMac: 1 };
+}
+
+/** Locally administered MACs handed out in order, so runs are reproducible. */
+export function allocMac(net: Network): string {
+  const n = net.nextMac++;
+  const bytes = [0x02, 0x00, (n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  return bytes.map((b) => b.toString(16).padStart(2, "0")).join(":");
+}
+
+function newIface(net: Network, name: string, mode: PortMode): Iface {
+  return { name, mac: allocMac(net), up: true, mode };
+}
+
+function add(net: Network, d: Device): Device {
+  if (net.devices.has(d.name)) throw new Error(`duplicate device ${d.name}`);
+  net.devices.set(d.name, d);
+  return d;
+}
+
+/** A host with one interface `eth0`. `ip` is "10.0.0.5/24"; `gateway` is a dotted quad. */
+export function addHost(net: Network, name: string, o: { ip?: string; gateway?: string } = {}): Device {
+  const nic = newIface(net, "eth0", { kind: "access", vlan: 1 });
+  if (o.ip) {
+    const [addr, p] = o.ip.split("/");
+    nic.ip = parseIp(addr);
+    nic.prefix = Number(p);
+    if (!Number.isInteger(nic.prefix) || nic.prefix < 0 || nic.prefix > 32) throw new Error(`bad prefix in ${o.ip}`);
+  }
+  return add(net, {
+    name, kind: "host", ifaces: [nic], arp: new Map(), macTable: new Map(),
+    gateway: o.gateway ? parseIp(o.gateway) : undefined,
+  });
+}
+
+/** A switch with `ports` access ports `fa0/1`..`fa0/N`, all in VLAN 1. */
+export function addSwitch(net: Network, name: string, ports: number): Device {
+  const ifaces = Array.from({ length: ports }, (_, i) => newIface(net, `fa0/${i + 1}`, { kind: "access", vlan: 1 }));
+  return add(net, { name, kind: "switch", ifaces, arp: new Map(), macTable: new Map() });
+}
+
+export function device(net: Network, name: string): Device {
+  const d = net.devices.get(name);
+  if (!d) throw new Error(`no device ${name}`);
+  return d;
+}
+
+export function iface(net: Network, ep: Endpoint): Iface {
+  const i = device(net, ep.device).ifaces.find((x) => x.name === ep.iface);
+  if (!i) throw new Error(`no interface ${ep.device} ${ep.iface}`);
+  return i;
+}
+
+/** Parse "sw1:fa0/1" or "h1" (a host's only NIC). */
+export function ep(s: string): Endpoint {
+  const [d, i] = s.split(":");
+  return { device: d, iface: i ?? "eth0" };
+}
+
+export function connect(net: Network, a: string, b: string): Cable {
+  const ea = ep(a), eb = ep(b);
+  iface(net, ea); iface(net, eb);
+  for (const c of net.cables) {
+    for (const e of [ea, eb]) {
+      if ([c.a, c.b].some((x) => x.device === e.device && x.iface === e.iface)) throw new Error(`${e.device} ${e.iface} is already cabled`);
+    }
+  }
+  const cable = { a: ea, b: eb };
+  net.cables.push(cable);
+  return cable;
+}
+
+/** The far end of the cable on `from`, or null when nothing is plugged in. */
+export function peer(net: Network, from: Endpoint): Endpoint | null {
+  for (const c of net.cables) {
+    if (c.a.device === from.device && c.a.iface === from.iface) return c.b;
+    if (c.b.device === from.device && c.b.iface === from.iface) return c.a;
+  }
+  return null;
+}
+
+export function setAccess(net: Network, target: string, vlan: number): void {
+  if (vlan < 1 || vlan > 4094) throw new Error(`bad VLAN ${vlan}`);
+  iface(net, ep(target)).mode = { kind: "access", vlan };
+}
+
+export function setTrunk(net: Network, target: string, o: { native?: number; allowed?: readonly number[] | "all" } = {}): void {
+  iface(net, ep(target)).mode = { kind: "trunk", native: o.native ?? 1, allowed: o.allowed ?? "all" };
+}
+
+export function setIp(net: Network, name: string, ip: string): void {
+  const [addr, p] = ip.split("/");
+  const nic = device(net, name).ifaces[0];
+  nic.ip = parseIp(addr);
+  nic.prefix = Number(p);
+}
+
+export const describeIface = (i: Iface): string => (i.ip === undefined ? i.name : `${i.name} ${formatIp(i.ip)}/${i.prefix}`);
+
+/** True when both addresses fall in the same subnet under `prefix`. */
+export function sameSubnet(a: number, b: number, prefix: number): boolean {
+  const m = maskOf(prefix);
+  return ((a & m) >>> 0) === ((b & m) >>> 0);
+}
+
+export function portCarries(mode: PortMode, vlan: number): boolean {
+  if (mode.kind === "access") return mode.vlan === vlan;
+  return mode.allowed === "all" || mode.allowed.includes(vlan);
+}
