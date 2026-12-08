@@ -981,3 +981,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 891 tests, `build:pages` (183 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
 - Known gaps: no STP, so loops hit the step limit; no IP forwarding yet.
 - Next: 8.1b L3 and ICMP (routers, longest-prefix match via `lib/net/iproute`, TTL, echo/unreachable/time-exceeded, traceroute).
+
+## 2026-12-08: 8.1b Simulator L3 and ICMP
+- Main was green locally, lock taken and released. No Actions API access in this session (no `add_repo` tool; repos were already cloned), so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** `lib/net/sim/l3.ts`: per-device routing tables (connected + static + host default via gateway), longest-prefix lookup through `lib/net/iproute.selectRoute`, hop-by-hop forwarding with ARP at each hop, TTL decrement, ICMP echo/reply, destination-unreachable (net, host) and time-exceeded sourced from the ingress interface, no ICMP errors about ICMP errors, `ping` and `traceroute`. `model.ts` gained routers (`addRouter`, `setIfaceIp`, `addRoute`); `l2.ts` gained an IP payload and an `IpHandler` hook (L2 stays independent of L3).
+- **Tests** (`tests/simL3.test.ts`, 16): routing tables, LPM agreeing with `iproute`, TTL sequence 64/63/62 and ARP caching, missing forward/return routes, host-unreachable, wrong gateway, wrong mask, interface down, TTL 1/2/3, traceroute hops, a routing loop cut off by TTL, loopback. 907 tests total.
+- Verified: lint, typecheck, 907 tests, `build:pages` (183 files precached; known advisory stop first, retry passed). No UI change, so no screenshots.
+- Known gaps: no ACL/NAT/DHCP/DNS yet (8.1c); no STP; single ping per call (no timing).
+- Next: 8.1c services (NAT/PAT, ACL hooks reusing `lib/net/acl`, DHCP, DNS).

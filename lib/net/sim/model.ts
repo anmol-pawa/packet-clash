@@ -1,6 +1,7 @@
 // Network simulator model (8.1a): hosts, switches, interfaces, cables.
 // Pure and deterministic: no DOM, no randomness, no clocks.
 import { formatIp, maskOf, parseIp } from "../ipv4";
+import { route, type Route } from "../iproute";
 
 export type PortMode = { kind: "access"; vlan: number } | { kind: "trunk"; native: number; allowed: readonly number[] | "all" };
 
@@ -15,7 +16,7 @@ export interface Iface {
   mode: PortMode;
 }
 
-export type DeviceKind = "host" | "switch";
+export type DeviceKind = "host" | "switch" | "router";
 
 export interface Device {
   name: string;
@@ -25,6 +26,8 @@ export interface Device {
   gateway?: number;
   /** Host: ARP cache, ip -> mac. */
   arp: Map<number, string>;
+  /** Router: static routes (connected routes come from the interfaces). */
+  statics?: Route[];
   /** Switch: MAC table keyed `${vlan}/${mac}` -> port name. */
   macTable: Map<string, string>;
 }
@@ -78,6 +81,29 @@ export function addHost(net: Network, name: string, o: { ip?: string; gateway?: 
 export function addSwitch(net: Network, name: string, ports: number): Device {
   const ifaces = Array.from({ length: ports }, (_, i) => newIface(net, `fa0/${i + 1}`, { kind: "access", vlan: 1 }));
   return add(net, { name, kind: "switch", ifaces, arp: new Map(), macTable: new Map() });
+}
+
+/** A router with `ports` routed interfaces `g0/0`..`g0/N-1`, no addresses yet. */
+export function addRouter(net: Network, name: string, ports: number): Device {
+  const ifaces = Array.from({ length: ports }, (_, i) => newIface(net, `g0/${i}`, { kind: "access", vlan: 1 }));
+  return add(net, { name, kind: "router", ifaces, arp: new Map(), macTable: new Map(), statics: [] });
+}
+
+/** Address a specific interface: `setIfaceIp(net, "r1:g0/0", "10.0.0.1/24")`. */
+export function setIfaceIp(net: Network, target: string, ip: string): void {
+  const [addr, p] = ip.split("/");
+  const nic = iface(net, ep(target));
+  const prefix = Number(p);
+  if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) throw new Error(`bad prefix in ${ip}`);
+  nic.ip = parseIp(addr);
+  nic.prefix = prefix;
+}
+
+/** `ip route <prefix> <nextHop>` on a router (administrative distance 1). */
+export function addRoute(net: Network, name: string, prefix: string, nextHop: string): void {
+  const d = device(net, name);
+  if (d.kind !== "router") throw new Error(`${name} is not a router`);
+  d.statics = [...(d.statics ?? []), route(prefix, "static", 0, { nextHop })];
 }
 
 export function device(net: Network, name: string): Device {

@@ -9,7 +9,15 @@ export const BROADCAST_MAC = "ff:ff:ff:ff:ff:ff";
 
 export type Payload =
   | { kind: "arp-request"; senderIp: number; targetIp: number }
-  | { kind: "arp-reply"; senderIp: number; targetIp: number };
+  | { kind: "arp-reply"; senderIp: number; targetIp: number }
+  | { kind: "ip"; src: number; dst: number; ttl: number; icmp: Icmp };
+
+/** ICMP messages the simulator models (RFC 792). `quoted` is the destination of the packet an error is about. */
+export type Icmp =
+  | { type: "echo-request"; id: number; seq: number }
+  | { type: "echo-reply"; id: number; seq: number }
+  | { type: "unreachable"; code: 0 | 1 | 13; quoted: number; id: number; seq: number }
+  | { type: "time-exceeded"; quoted: number; id: number; seq: number };
 
 export interface Frame {
   src: string;
@@ -26,13 +34,18 @@ export type TraceEvent =
   | { t: "forward"; device: string; port: string; vlan: number }
   | { t: "drop"; device: string; iface: string; reason: string }
   | { t: "arp-learn"; device: string; ip: string; mac: string }
-  | { t: "deliver"; device: string; note: string };
+  | { t: "deliver"; device: string; note: string }
+  | { t: "route"; device: string; dst: string; nextHop: string; iface: string; ttl: number }
+  | { t: "icmp"; device: string; note: string };
 
 export interface RunResult { trace: TraceEvent[]; looped: boolean }
 
 const MAX_STEPS = 2000;
 
-interface Hop { to: Endpoint; frame: Frame }
+export interface Hop { to: Endpoint; frame: Frame }
+
+/** Receives IP packets on a host or router interface (installed by the L3 layer). */
+export type IpHandler = (net: Network, d: Device, nicName: string, f: Frame, trace: TraceEvent[], queue: Hop[]) => void;
 
 /** Frame leaving `out` of a switch/host: tag according to the port mode. Returns null if the VLAN is not allowed. */
 function egress(mode: ReturnType<typeof iface>["mode"], vlan: number, f: Frame): Frame | null {
@@ -57,12 +70,17 @@ export function transmit(net: Network, from: Endpoint, frame: Frame, trace: Trac
   queue.push({ to: far, frame });
 }
 
-function hostReceive(net: Network, d: Device, nicName: string, f: Frame, trace: TraceEvent[], queue: Hop[]): void {
+function hostReceive(net: Network, d: Device, nicName: string, f: Frame, trace: TraceEvent[], queue: Hop[], onIp?: IpHandler): void {
   const nic = iface(net, { device: d.name, iface: nicName });
   if (f.tag !== undefined) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "tagged frame on host port" }); return; }
   if (f.dst !== nic.mac && f.dst !== BROADCAST_MAC) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "not for this MAC" }); return; }
   const p = f.payload;
   if (nic.ip === undefined) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "no IP address" }); return; }
+  if (p.kind === "ip") {
+    if (onIp) onIp(net, d, nicName, f, trace, queue);
+    else trace.push({ t: "drop", device: d.name, iface: nicName, reason: "IP not handled at layer 2" });
+    return;
+  }
   if (p.kind === "arp-request") {
     if (p.targetIp !== nic.ip) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "ARP for another IP" }); return; }
     d.arp.set(p.senderIp, f.src);
@@ -107,7 +125,7 @@ function switchReceive(net: Network, d: Device, inName: string, f: Frame, trace:
 }
 
 /** Deliver `frame` out of `from` and run until the network is quiet (or the step cap trips on a loop). */
-export function run(net: Network, from: Endpoint, frame: Frame, trace: TraceEvent[] = []): RunResult {
+export function run(net: Network, from: Endpoint, frame: Frame, trace: TraceEvent[] = [], onIp?: IpHandler): RunResult {
   const queue: Hop[] = [];
   transmit(net, from, frame, trace, queue);
   let steps = 0;
@@ -116,7 +134,7 @@ export function run(net: Network, from: Endpoint, frame: Frame, trace: TraceEven
     const hop = queue.shift()!;
     const d = device(net, hop.to.device);
     if (d.kind === "switch") switchReceive(net, d, hop.to.iface, hop.frame, trace, queue);
-    else hostReceive(net, d, hop.to.iface, hop.frame, trace, queue);
+    else hostReceive(net, d, hop.to.iface, hop.frame, trace, queue, onIp);
   }
   return { trace, looped: false };
 }

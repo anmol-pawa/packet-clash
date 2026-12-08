@@ -160,7 +160,7 @@ Do 6.2 and 6.3 first (they are above), then this section in order.
 
 - [ ] 8.1 Network simulator engine (`lib/net/sim/`, pure and deterministic, no DOM):
   - [x] 8.1a Model and L2: hosts, switches, interfaces, cables, MAC learning, VLAN tags, ARP request/reply, an event trace. Tests on known topologies.
-  - [ ] 8.1b L3 and ICMP: routers, longest-prefix forwarding, static routes, default gateway, TTL, ICMP echo/unreachable/time-exceeded, `traceroute`. Tests against the `lib/net` solvers.
+  - [x] 8.1b L3 and ICMP: routers, longest-prefix forwarding, static routes, default gateway, TTL, ICMP echo/unreachable/time-exceeded, `traceroute`. Tests against the `lib/net` solvers.
   - [ ] 8.1c Services: NAT/PAT table, ACL hooks (reusing `lib/net/acl`), DHCP (DORA) and DNS resolution as simulated services.
 - [ ] 8.2 Topology canvas (`/lab/sim`): place devices, drag cables, set IPs and gateways, press Ping to watch the packet travel (ARP first, then ICMP) with the trace listed beside it. Touch-friendly, screenshot-verified on iPhone 14.
 - [ ] 8.3 Fix-the-network challenges, 12 in total in batches of 3 (8.3a-d): wrong subnet mask, wrong gateway, missing return route, ACL blocking the wrong flow, VLAN mismatch, missing NAT, wrong DNS server, duplicate IP, MTU black hole. Graded by running the simulator: every required ping/lookup succeeds and every forbidden one fails.
