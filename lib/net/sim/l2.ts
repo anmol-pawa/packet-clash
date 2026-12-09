@@ -36,7 +36,8 @@ export type TraceEvent =
   | { t: "arp-learn"; device: string; ip: string; mac: string }
   | { t: "deliver"; device: string; note: string }
   | { t: "route"; device: string; dst: string; nextHop: string; iface: string; ttl: number }
-  | { t: "icmp"; device: string; note: string };
+  | { t: "icmp"; device: string; note: string }
+  | { t: "nat"; device: string; note: string };
 
 export interface RunResult { trace: TraceEvent[]; looped: boolean }
 

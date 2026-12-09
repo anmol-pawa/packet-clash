@@ -989,3 +989,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 907 tests, `build:pages` (183 files precached; known advisory stop first, retry passed). No UI change, so no screenshots.
 - Known gaps: no ACL/NAT/DHCP/DNS yet (8.1c); no STP; single ping per call (no timing).
 - Next: 8.1c services (NAT/PAT, ACL hooks reusing `lib/net/acl`, DHCP, DNS).
+
+## 2026-12-09: 8.1c-a Simulator ACLs and NAT/PAT
+- Main was green locally, lock taken and released. No Actions API access in this session (no `add_repo` tool; repos already cloned), so CI and the Pages deploy were not confirmed; relied on local verification. 8.1c was split into 8.1c-a (this) and 8.1c-b (DHCP and DNS).
+- **Added** `lib/net/sim/services.ts`: named ACLs per router applied `in`/`out` per interface (parsed and evaluated by `lib/net/acl`, first match then implicit deny), and NAT: static one-to-one plus PAT overload onto an outside interface, using the ICMP echo id as the port (a colliding id moves to the next free one from 1024). `l3.ts` forwarding follows the IOS order: inbound ACL, outside-to-inside NAT, routing, inside-to-outside NAT, outbound ACL. A denied echo gets ICMP unreachable code 13 from the ingress interface; ACLs never filter router-originated traffic. `show ip nat translations` style lines via `natTranslations`.
+- **Tests** (`tests/simServices.test.ts`, 9): no-NAT failure, PAT table contents, id collision, static NAT inbound, inbound deny code 13, implicit deny, outbound ACL seeing the translated source, inbound ACL on the outside interface, router-originated traffic exempt. 916 tests total.
+- Verified: lint, typecheck, 916 tests, `build:pages` (183 files precached; known advisory stop first, retry passed). No UI change, so no screenshots.
+- Known gaps: only ICMP is simulated, so ACL port matching and TCP/UDP NAT ports are untested at sim level; dynamic NAT pools not modelled.
+- Next: 8.1c-b DHCP (DORA) and DNS.

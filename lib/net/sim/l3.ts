@@ -3,6 +3,7 @@ import { formatIp, maskOf, parseIp } from "../ipv4";
 import { route, selectRoute, type Route } from "../iproute";
 import { BROADCAST_MAC, run, type Frame, type Hop, type Icmp, type IpHandler, type TraceEvent } from "./l2";
 import { device, iface, sameSubnet, type Device, type Network } from "./model";
+import { checkAcl, describeVerdict, natInbound, natOutbound } from "./services";
 
 export const DEFAULT_TTL = 64;
 
@@ -81,9 +82,26 @@ function respond(net: Network, d: Device, srcIp: number, to: number, icmp: Icmp,
 
 function makeHandler(ctx: Ctx): IpHandler {
   const onIp: IpHandler = (net, d, nicName, f, trace, queue) => {
-    const p = f.payload;
-    if (p.kind !== "ip") return;
+    if (f.payload.kind !== "ip") return;
+    let p = f.payload;
     const nic = iface(net, { device: d.name, iface: nicName });
+    const origSrc = p.src;
+    const echoish = p.icmp.type === "echo-request" || p.icmp.type === "echo-reply";
+    const refuse = (why: string): void => {
+      trace.push({ t: "drop", device: d.name, iface: nicName, reason: why });
+      if (echoish && nic.ip !== undefined) respond(net, d, nic.ip, origSrc, { type: "unreachable", code: 13, quoted: p.dst, id: (p.icmp as { id: number }).id, seq: (p.icmp as { seq: number }).seq }, trace, queue, onIp);
+    };
+    if (d.kind === "router") {
+      const inAcl = checkAcl(d, nic.aclIn, p.src, p.dst);
+      if (!inAcl.permitted) return refuse(`${describeVerdict(inAcl)} (in on ${nicName})`);
+      if (nic.nat === "outside") {
+        const t = natInbound(d, p.dst, (p.icmp as { id?: number }).id);
+        if (t) {
+          trace.push({ t: "nat", device: d.name, note: `inbound ${formatIp(p.dst)} -> ${formatIp(t.dst)}` });
+          p = { ...p, dst: t.dst, icmp: t.id === undefined ? p.icmp : ({ ...p.icmp, id: t.id } as Icmp) };
+        }
+      }
+    }
     if (ownsIp(d, p.dst)) {
       const m = p.icmp;
       if (m.type === "echo-request") {
@@ -113,7 +131,18 @@ function makeHandler(ctx: Ctx): IpHandler {
       if (aboutEcho && nic.ip !== undefined) respond(net, d, nic.ip, p.src, { type: "unreachable", code: 0, quoted: p.dst, id, seq }, trace, queue, onIp);
       return;
     }
-    const sent = emit(net, d, hop, { ...p, ttl }, trace, queue, onIp);
+    let out = { ...p, ttl };
+    const egress = iface(net, { device: d.name, iface: hop.iface });
+    if (nic.nat === "inside" && egress.nat === "outside") {
+      const t = natOutbound(d, hop.iface, p.src, p.dst, id);
+      if (t) {
+        trace.push({ t: "nat", device: d.name, note: `outbound ${formatIp(p.src)} -> ${formatIp(t.src)} (id ${id} -> ${t.id})` });
+        out = { ...out, src: t.src, icmp: { ...p.icmp, id: t.id } as Icmp };
+      }
+    }
+    const outAcl = checkAcl(d, egress.aclOut, out.src, out.dst);
+    if (!outAcl.permitted) return refuse(`${describeVerdict(outAcl)} (out on ${hop.iface})`);
+    const sent = emit(net, d, hop, out, trace, queue, onIp);
     if (!sent && aboutEcho && nic.ip !== undefined) respond(net, d, nic.ip, p.src, { type: "unreachable", code: 1, quoted: p.dst, id, seq }, trace, queue, onIp);
   };
   return onIp;

@@ -2,6 +2,7 @@
 // Pure and deterministic: no DOM, no randomness, no clocks.
 import { formatIp, maskOf, parseIp } from "../ipv4";
 import { route, type Route } from "../iproute";
+import type { AclEntry } from "../acl";
 
 export type PortMode = { kind: "access"; vlan: number } | { kind: "trunk"; native: number; allowed: readonly number[] | "all" };
 
@@ -14,6 +15,22 @@ export interface Iface {
   prefix?: number;
   /** Layer 2 behaviour (switch ports). */
   mode: PortMode;
+  /** Router: ACL names applied to this interface per direction (8.1c). */
+  aclIn?: string;
+  aclOut?: string;
+  /** Router: NAT role of this interface (8.1c). */
+  nat?: "inside" | "outside";
+}
+
+/** One PAT translation: inside-local (ip, echo id) <-> inside-global (ip, echo id). */
+export interface NatEntry { insideIp: number; insideId: number; globalIp: number; globalId: number; outsideIp: number }
+
+export interface NatConfig {
+  /** Interface whose address inside sources are overloaded onto (PAT), if any. */
+  overload?: string;
+  /** Static one-to-one mappings, inside-local ip -> inside-global ip. */
+  statics: { inside: number; global: number }[];
+  table: NatEntry[];
 }
 
 export type DeviceKind = "host" | "switch" | "router";
@@ -30,6 +47,10 @@ export interface Device {
   statics?: Route[];
   /** Switch: MAC table keyed `${vlan}/${mac}` -> port name. */
   macTable: Map<string, string>;
+  /** Router: named access lists (8.1c). */
+  acls?: Map<string, AclEntry[]>;
+  /** Router: NAT configuration and translation table (8.1c). */
+  nat?: NatConfig;
 }
 
 export interface Endpoint { device: string; iface: string }
