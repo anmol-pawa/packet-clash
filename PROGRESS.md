@@ -997,3 +997,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 916 tests, `build:pages` (183 files precached; known advisory stop first, retry passed). No UI change, so no screenshots.
 - Known gaps: only ICMP is simulated, so ACL port matching and TCP/UDP NAT ports are untested at sim level; dynamic NAT pools not modelled.
 - Next: 8.1c-b DHCP (DORA) and DNS.
+
+## 2026-12-10: 8.1c-b Simulator DHCP and DNS (closes 8.1)
+- Main was green locally, lock taken and released. No Actions API access in this session (no `add_repo` tool; repos already cloned), so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** `lib/net/sim/dhcp.ts`: pools (`ip dhcp pool`, excluded ranges, gateway, DNS, lease time), real DORA over the L2 engine (new `dhcp` payload; broadcast discover, unicast offer, broadcast request, ack configures IP, prefix, gateway and DNS on the client), lowest-free-address allocation that skips network/broadcast/router/gateway/excluded/leased, stable binding per MAC, exhaustion, VLAN isolation, `ip helper-address` relay (pool chosen by relay address, server reachability proven by a real simulated ping), T1/T2 from `application.dhcpTimers`, `show ip dhcp binding` lines.
+- **Added** `lib/net/sim/dns.ts`: A records, host resolver setting, recursive forwarder chains, outcomes answer / NXDOMAIN / SERVFAIL (dead upstream) / timeout (wrong or unreachable server). Server reachability uses the sim ping, so routing, VLANs and ACLs affect resolution; `pingName` resolves then pings.
+- **Tests** (`tests/simDhcpDns.test.ts`, 13): DORA order, .10 first lease with .1-.9 excluded, T1 1800 / T2 3150 for a 1-hour lease, renewal keeps the address, /30 pool runs dry, VLAN isolation, relay with and without helper, unreachable helper, DNS answer, case folding, NXDOMAIN, forwarder chain, wrong server, SERVFAIL, ACL blocking resolver. 929 tests total.
+- Verified: lint, typecheck, 929 tests, `build:pages` (183 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
+- Known gaps: DNS transport is modelled by ICMP reachability (UDP/53 not simulated, so port-specific ACLs are not exercised); no TTL caching, CNAME or MX; no DHCP lease expiry clock or conflict detection.
+- Next: 8.2 topology canvas (`/lab/sim`).

@@ -10,7 +10,23 @@ export const BROADCAST_MAC = "ff:ff:ff:ff:ff:ff";
 export type Payload =
   | { kind: "arp-request"; senderIp: number; targetIp: number }
   | { kind: "arp-reply"; senderIp: number; targetIp: number }
+  | { kind: "dhcp"; msg: DhcpMsg }
   | { kind: "ip"; src: number; dst: number; ttl: number; icmp: Icmp };
+
+/** DHCP messages (RFC 2131), carried straight over L2 here: the client has no address yet. */
+export interface DhcpMsg {
+  op: "discover" | "offer" | "request" | "ack" | "nak";
+  xid: number;
+  clientMac: string;
+  yiaddr?: number;
+  prefix?: number;
+  gateway?: number;
+  dns?: number;
+  leaseSeconds?: number;
+  serverId?: number;
+  /** Relay agent address (the router interface that forwarded the broadcast). */
+  giaddr?: number;
+}
 
 /** ICMP messages the simulator models (RFC 792). `quoted` is the destination of the packet an error is about. */
 export type Icmp =
@@ -76,6 +92,10 @@ function hostReceive(net: Network, d: Device, nicName: string, f: Frame, trace: 
   if (f.tag !== undefined) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "tagged frame on host port" }); return; }
   if (f.dst !== nic.mac && f.dst !== BROADCAST_MAC) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "not for this MAC" }); return; }
   const p = f.payload;
+  if (p.kind === "dhcp") {
+    if (onIp) onIp(net, d, nicName, f, trace, queue);
+    return;
+  }
   if (nic.ip === undefined) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "no IP address" }); return; }
   if (p.kind === "ip") {
     if (onIp) onIp(net, d, nicName, f, trace, queue);

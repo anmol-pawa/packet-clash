@@ -20,7 +20,27 @@ export interface Iface {
   aclOut?: string;
   /** Router: NAT role of this interface (8.1c). */
   nat?: "inside" | "outside";
+  /** Router: `ip helper-address`, the DHCP server DHCP broadcasts on this interface are relayed to (8.1c-b). */
+  helper?: number;
 }
+
+/** A DHCP address pool (8.1c-b). `network` is the subnet; excluded addresses are never leased. */
+export interface DhcpPool {
+  name: string;
+  network: number;
+  prefix: number;
+  gateway?: number;
+  dns?: number;
+  exclude: { from: number; to: number }[];
+  leaseSeconds: number;
+}
+
+export interface DhcpLease { mac: string; ip: number; pool: string; leaseSeconds: number }
+
+export interface DhcpServer { pools: DhcpPool[]; leases: DhcpLease[]; offers: Map<string, number> }
+
+/** An authoritative-plus-forwarding DNS server (8.1c-b): A records, and an upstream to ask for names it does not own. */
+export interface DnsServer { records: Map<string, number>; forwarder?: number }
 
 /** One PAT translation: inside-local (ip, echo id) <-> inside-global (ip, echo id). */
 export interface NatEntry { insideIp: number; insideId: number; globalIp: number; globalId: number; outsideIp: number }
@@ -51,6 +71,12 @@ export interface Device {
   acls?: Map<string, AclEntry[]>;
   /** Router: NAT configuration and translation table (8.1c). */
   nat?: NatConfig;
+  /** Router or host: DHCP server state (8.1c-b). */
+  dhcpServer?: DhcpServer;
+  /** Router or host: DNS server state (8.1c-b). */
+  dnsServer?: DnsServer;
+  /** Host: configured DNS resolver address. */
+  dns?: number;
 }
 
 export interface Endpoint { device: string; iface: string }
