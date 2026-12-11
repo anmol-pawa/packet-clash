@@ -14,6 +14,9 @@ export default function LabPage() {
         </Link>
         <h1 className="text-xs text-[#ffd257] sm:text-sm">CONFIG LAB</h1>
       </header>
+      <Link href="/lab/sim" className="pixel-button flex min-h-12 items-center justify-center px-3 py-3 text-xs" data-testid="sim-link">
+        NETWORK SANDBOX ▶
+      </Link>
       <LabSession />
     </main>
   );

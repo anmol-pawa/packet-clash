@@ -1006,3 +1006,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 929 tests, `build:pages` (183 files precached; the known advisory stop hit first, retry passed). No UI change, so no screenshots.
 - Known gaps: DNS transport is modelled by ICMP reachability (UDP/53 not simulated, so port-specific ACLs are not exercised); no TTL caching, CNAME or MX; no DHCP lease expiry clock or conflict detection.
 - Next: 8.2 topology canvas (`/lab/sim`).
+
+## 2026-12-11: 8.2 Topology canvas (`/lab/sim`)
+- Main was green locally, lock taken and released. No Actions API access in this session (repos already cloned, no `add_repo` tool), and the Actions quota note applies, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** `lib/net/sim/topology.ts`: a serialisable `TopoSpec` (devices with positions and addresses, cables as `device:iface`), strict CIDR/address parsing, first-free-port cabling with errors, device removal, `buildNetwork` (bad addresses reported, not thrown), `pingFrom` (by name or address), `tracePath` for the packet animation and readable trace lines.
+- **Added** `/lab/sim` (`TopologyCanvas`): SVG canvas with pointer-drag, +PC/+SWITCH/+ROUTER, cable mode (tap two devices), per-device address/gateway/router-interface fields (16px inputs), unplug/delete, PING with a highlighted hop-by-hop animation (off under reduced motion), outcome line and the full ARP-then-ICMP trace. Linked from `/lab`.
+- **Tests** (`tests/simTopology.test.ts`, 7): CIDR parsing, routed ping and its path, wrong gateway, cut cable, bad addresses, cabling rules, removal and naming.
+- Verified: lint, typecheck, tests, `build:pages` (189 files precached; known advisory stop first, retry passed). Playwright desktop and iPhone 14: ping reply, add PC and cable it, no console errors, no horizontal overflow; screenshots reviewed.
+- Known gaps: no VLAN, trunk, ACL, NAT, DHCP or DNS editing in the canvas yet (engine supports them); topology is not saved; the trace panel scrolls on desktop.
+- Next: 8.3a fix-the-network challenges (first 3).

@@ -164,7 +164,8 @@ Do 6.2 and 6.3 first (they are above), then this section in order.
   - [x] 8.1c Services:
     - [x] 8.1c-a NAT/PAT (ICMP id as the port) and ACL hooks on interfaces, reusing `lib/net/acl`.
     - [x] 8.1c-b DHCP (DORA) and DNS resolution as simulated services.
-- [ ] 8.2 Topology canvas (`/lab/sim`): place devices, drag cables, set IPs and gateways, press Ping to watch the packet travel (ARP first, then ICMP) with the trace listed beside it. Touch-friendly, screenshot-verified on iPhone 14.
+- [x] 8.2 Topology canvas (`/lab/sim`): place devices, drag cables, set IPs and gateways, press Ping to watch the packet travel (ARP first, then ICMP) with the trace listed beside it. Touch-friendly, screenshot-verified on iPhone 14.
+  - Done in one run: `lib/net/sim/topology.ts` (spec, cabling, build, trace path) plus `components/lab/TopologyCanvas.tsx` at `/lab/sim`.
 - [ ] 8.3 Fix-the-network challenges, 12 in total in batches of 3 (8.3a-d): wrong subnet mask, wrong gateway, missing return route, ACL blocking the wrong flow, VLAN mismatch, missing NAT, wrong DNS server, duplicate IP, MTU black hole. Graded by running the simulator: every required ping/lookup succeeds and every forbidden one fails.
 - [ ] 8.4 IOS-style CLI emulator:
   - [ ] 8.4a Parser and modes (user/privileged/config/interface), abbreviations, `?` help, and the core `show` commands (`show ip route`, `show ip interface brief`, `show vlan brief`, `show running-config`), unit-tested per command against the simulator state.
