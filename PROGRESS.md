@@ -1015,3 +1015,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, tests, `build:pages` (189 files precached; known advisory stop first, retry passed). Playwright desktop and iPhone 14: ping reply, add PC and cable it, no console errors, no horizontal overflow; screenshots reviewed.
 - Known gaps: no VLAN, trunk, ACL, NAT, DHCP or DNS editing in the canvas yet (engine supports them); topology is not saved; the trace panel scrolls on desktop.
 - Next: 8.3a fix-the-network challenges (first 3).
+
+## 2026-12-12: 8.3a Fix-the-network challenges (first 3)
+- Main was green locally, lock taken and released. Actions quota note applies and no Actions API access, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** `lib/net/sim/challenges.ts`: challenge model (broken `TopoSpec`, required/forbidden ping checks, 3-rung hints, lesson, known fix) and `gradeChallenge`, which grades purely by running the simulator. Three challenges: wrong subnet mask (/28 hides the server), wrong gateway, missing return route (two routers). `TopoSpec` gained router `routes` ("prefix via nexthop") with `parseRouteLine`, built by `buildNetwork` (bad lines reported in `problems`).
+- **Added** `/lab/fix` (`FixChallenge`): diagram, editable device fields (16px inputs), CHECK with per-goal results, hint ladder, lesson on success, NEXT; solved ids kept under a separate localStorage key (existing saves untouched). Linked from `/lab`.
+- **Tests** (`tests/simChallenges.test.ts`, 10): each challenge is broken as shipped and solved by its fix, failure modes checked (no-route, only PC1 fails, forward works but reply fails), half-right fix rejected, forbidden checks, route parsing. 946 tests total.
+- Verified: lint, typecheck, tests, `build:pages` (196 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: fixing challenges 1 and 3 solves them, no console errors, no horizontal overflow; screenshots reviewed.
+- Known gaps: only host/router address and static-route fields are editable (ACL, VLAN, NAT, DNS need spec support in the next batches); no XP award yet.
+- Next: 8.3b (ACL blocking the wrong flow, VLAN mismatch, missing NAT).

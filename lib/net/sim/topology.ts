@@ -1,7 +1,7 @@
 // Topology spec (8.2a): a plain, serialisable description of a drawn network that
 // the canvas edits and the simulator runs. Pure: no DOM.
 import { parseIp, formatIp } from "../ipv4";
-import { addHost, addRouter, addSwitch, connect, createNetwork, device, setIfaceIp, type DeviceKind, type Network } from "./model";
+import { addHost, addRoute, addRouter, addSwitch, connect, createNetwork, device, setIfaceIp, type DeviceKind, type Network } from "./model";
 import type { TraceEvent } from "./l2";
 import { ping, type PingResult } from "./l3";
 
@@ -15,6 +15,8 @@ export interface TopoDevice {
   gateway?: string;
   /** Router: interface name -> "10.0.0.1/24". */
   ifaceIps?: Record<string, string>;
+  /** Router static routes as "10.0.0.0/24 via 172.16.0.2". */
+  routes?: string[];
 }
 
 export interface TopoSpec {
@@ -34,6 +36,13 @@ export function parseCidr(s: string): { ip: number; prefix: number } | null {
   const prefix = Number(m[2]);
   if (prefix > 32) return null;
   return { ip, prefix };
+}
+
+/** Parse "a.b.c.d/n via x.x.x.x"; null when malformed. */
+export function parseRouteLine(s: string): { prefix: string; nextHop: string } | null {
+  const m = /^\s*(\S+)\s+via\s+(\S+)\s*$/i.exec(s);
+  if (!m || !parseCidr(m[1]) || parseAddr(m[2]) === null) return null;
+  return { prefix: m[1], nextHop: m[2] };
 }
 
 export function parseAddr(s: string): number | null {
@@ -96,6 +105,14 @@ export function buildNetwork(spec: TopoSpec): { net: Network; problems: string[]
     }
   }
   for (const [a, b] of spec.cables) connect(net, a, b);
+  for (const d of spec.devices) {
+    for (const line of d.kind === "router" ? d.routes ?? [] : []) {
+      if (!line.trim()) continue;
+      const r = parseRouteLine(line);
+      if (!r) problems.push(`${d.name}: bad route "${line}"`);
+      else addRoute(net, d.name, r.prefix, r.nextHop);
+    }
+  }
   return { net, problems };
 }
 

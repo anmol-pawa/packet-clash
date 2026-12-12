@@ -17,6 +17,9 @@ export default function LabPage() {
       <Link href="/lab/sim" className="pixel-button flex min-h-12 items-center justify-center px-3 py-3 text-xs" data-testid="sim-link">
         NETWORK SANDBOX ▶
       </Link>
+      <Link href="/lab/fix" className="pixel-button flex min-h-12 items-center justify-center px-3 py-3 text-xs" data-testid="fix-link">
+        FIX THE NETWORK ▶
+      </Link>
       <LabSession />
     </main>
   );
