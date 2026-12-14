@@ -1024,3 +1024,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, tests, `build:pages` (196 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: fixing challenges 1 and 3 solves them, no console errors, no horizontal overflow; screenshots reviewed.
 - Known gaps: only host/router address and static-route fields are editable (ACL, VLAN, NAT, DNS need spec support in the next batches); no XP award yet.
 - Next: 8.3b (ACL blocking the wrong flow, VLAN mismatch, missing NAT).
+
+## 2026-12-14: 8.3b Fix-the-network challenges 4-6 (ACL, VLAN, NAT)
+- Main was green locally, lock taken and released. Actions quota note applies and no Actions API access, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** to `TopoSpec`: switch `ports` lines (`fa0/1 access 10`, `fa0/8 trunk [allowed ...]`) and router `services` lines (`acl NAME: ...`, `apply g0/0 in NAME`, `nat inside|outside IF`, `nat overload IF`, `nat static`), applied by `buildNetwork` through the existing simulator (bad lines reported in `problems`, never thrown).
+- **Added** challenges `acl-wrong-flow` (deny names staff instead of guest; removing the ACL is not a fix), `vlan-mismatch` (access VLAN 20 vs 10 across a trunk; an access-mode uplink is not a fix because of native VLAN 1), `missing-nat` (roles alone or overload alone fail). `/lab/fix` gained ports and services editors.
+- **Tests**: 7 new in `tests/simChallenges.test.ts`; 953 total.
+- Verified: lint, typecheck, tests, `build:pages` (196 files precached). Playwright desktop and iPhone 14: challenges 4-6 solved through the UI, no console errors, no horizontal overflow; iPhone screenshot reviewed.
+- Known gaps: services are free-text IOS-ish lines (no guided editor); ICMP only.
+- Next: 8.3c (wrong DNS server, duplicate IP, MTU black hole).

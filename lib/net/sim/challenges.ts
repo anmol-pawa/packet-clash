@@ -114,6 +114,76 @@ export const CHALLENGES: Challenge[] = [
     lesson: "Routing is per direction. R1 knew the way to site B, but R2 had no route back to 192.168.1.0/24, so the echo reply was dropped. Always check the return path.",
     fix: (s) => edit(s, "R2", { routes: ["192.168.1.0/24 via 172.16.0.1"] }),
   },
+  {
+    id: "acl-wrong-flow",
+    title: "Blocking the wrong guest",
+    brief: "PC2 is a guest laptop that must not reach the server. PC1 is staff and must. Right now it is the other way round. Edit R1's access list.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 40, y: 70, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "SW1", kind: "switch", x: 110, y: 120 },
+        { name: "PC2", kind: "host", x: 40, y: 180, ip: "192.168.1.11/24", gateway: "192.168.1.1" },
+        {
+          name: "R1", kind: "router", x: 190, y: 120, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "10.0.0.1/24" },
+          services: ["acl GUESTS: deny icmp host 192.168.1.10 any", "acl GUESTS: permit ip any any", "apply g0/0 in GUESTS"],
+        },
+        { name: "Server", kind: "host", x: 280, y: 120, ip: "10.0.0.10/24", gateway: "10.0.0.1" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["PC2:eth0", "SW1:fa0/2"], ["SW1:fa0/3", "R1:g0/0"], ["R1:g0/1", "Server:eth0"]],
+    },
+    checks: [{ from: "PC1", to: "Server", expect: "ok" }, { from: "PC2", to: "Server", expect: "fail" }],
+    hints: [
+      "Which host does the deny line name, and which host did the brief say to block?",
+      "ACL lines match the packet's source address; the first matching line wins.",
+      "Change the deny line to host 192.168.1.11 and keep 'permit ip any any' after it so everyone else still gets through.",
+    ],
+    lesson: "ACLs are literal. The deny matched the staff address, so the guest slipped through the final permit. Verify the source you mean, keep specific denies before the broad permit, and remember the implicit deny at the end of every list.",
+    fix: (s) => edit(s, "R1", { services: ["acl GUESTS: deny icmp host 192.168.1.11 any", "acl GUESTS: permit ip any any", "apply g0/0 in GUESTS"] }),
+  },
+  {
+    id: "vlan-mismatch",
+    title: "Same subnet, different VLAN",
+    brief: "PC1 and PC2 share 192.168.10.0/24 and are cabled through two switches joined by a trunk, yet they cannot ping. Their addresses are fine.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 120, ip: "192.168.10.11/24" },
+        { name: "SW1", kind: "switch", x: 110, y: 120, ports: ["fa0/1 access 10", "fa0/8 trunk"] },
+        { name: "SW2", kind: "switch", x: 210, y: 120, ports: ["fa0/1 access 20", "fa0/8 trunk"] },
+        { name: "PC2", kind: "host", x: 290, y: 120, ip: "192.168.10.12/24" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["SW1:fa0/8", "SW2:fa0/8"], ["SW2:fa0/1", "PC2:eth0"]],
+    },
+    checks: [{ from: "PC1", to: "PC2", expect: "ok" }, { from: "PC2", to: "PC1", expect: "ok" }],
+    hints: [
+      "The ARP request never gets an answer. Where could a broadcast be stopped even though the hosts are on the same subnet?",
+      "A switch only forwards a frame within its own VLAN. Compare the access VLAN on each host's port.",
+      "SW2's port fa0/1 is in VLAN 20 while PC1 is in VLAN 10: put it in VLAN 10.",
+    ],
+    lesson: "A VLAN is a broadcast domain, so ARP from VLAN 10 never reached a VLAN 20 port. The trunk carried both VLANs fine. Matching IP subnets are not enough: the access ports must also match.",
+    fix: (s) => edit(s, "SW2", { ports: ["fa0/1 access 10", "fa0/8 trunk"] }),
+  },
+  {
+    id: "missing-nat",
+    title: "Private address on the Internet",
+    brief: "The office PC reaches its own router but not the Internet server. The ISP only routes public addresses, so it cannot answer 192.168.1.0/24. Finish the NAT on R1.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 120, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "R1", kind: "router", x: 110, y: 120, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "203.0.113.2/30" }, routes: ["0.0.0.0/0 via 203.0.113.1"], services: [] },
+        { name: "ISP", kind: "router", x: 210, y: 120, ifaceIps: { "g0/0": "203.0.113.1/30", "g0/1": "198.51.100.1/24" } },
+        { name: "Server", kind: "host", x: 290, y: 120, ip: "198.51.100.10/24", gateway: "198.51.100.1" },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["R1:g0/1", "ISP:g0/0"], ["ISP:g0/1", "Server:eth0"]],
+    },
+    checks: [{ from: "PC1", to: "Server", expect: "ok" }],
+    hints: [
+      "The request reaches the server. Does the server's reply know how to get back to 192.168.1.10?",
+      "NAT needs three things: which interface is inside, which is outside, and a rule that translates (overload shares one public address).",
+      "Add: nat inside g0/0, nat outside g0/1, nat overload g0/1.",
+    ],
+    lesson: "Private RFC 1918 addresses are not routed on the Internet, so replies to 192.168.1.10 died at the ISP. PAT on R1 rewrote the source to its public address 203.0.113.2 and mapped replies back. Marking inside and outside interfaces is as necessary as the overload rule.",
+    fix: (s) => edit(s, "R1", { services: ["nat inside g0/0", "nat outside g0/1", "nat overload g0/1"] }),
+  },
 ];
 
 export const challengeById = (id: string): Challenge | undefined => CHALLENGES.find((c) => c.id === id);
