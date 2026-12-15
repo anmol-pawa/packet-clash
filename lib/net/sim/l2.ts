@@ -53,7 +53,8 @@ export type TraceEvent =
   | { t: "deliver"; device: string; note: string }
   | { t: "route"; device: string; dst: string; nextHop: string; iface: string; ttl: number }
   | { t: "icmp"; device: string; note: string }
-  | { t: "nat"; device: string; note: string };
+  | { t: "nat"; device: string; note: string }
+  | { t: "conflict"; device: string; ip: string; macs: [string, string] };
 
 export interface RunResult { trace: TraceEvent[]; looped: boolean }
 
@@ -110,6 +111,9 @@ function hostReceive(net: Network, d: Device, nicName: string, f: Frame, trace: 
     trace.push({ t: "send", device: d.name, iface: nicName, note: `ARP reply: ${formatIp(nic.ip)} is at ${nic.mac}` });
     transmit(net, { device: d.name, iface: nicName }, reply, trace, queue);
   } else {
+    const prev = d.arp.get(p.senderIp);
+    // Two different MACs claiming one IP in the same exchange: a duplicate address.
+    if (prev !== undefined && prev !== f.src) trace.push({ t: "conflict", device: d.name, ip: formatIp(p.senderIp), macs: [prev, f.src] });
     d.arp.set(p.senderIp, f.src);
     trace.push({ t: "arp-learn", device: d.name, ip: formatIp(p.senderIp), mac: f.src });
     trace.push({ t: "deliver", device: d.name, note: "ARP reply received" });

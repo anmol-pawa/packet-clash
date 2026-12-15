@@ -4,6 +4,7 @@ import { parseIp, formatIp } from "../ipv4";
 import { addHost, addRoute, addRouter, addSwitch, connect, createNetwork, device, setAccess, setIfaceIp, setTrunk, type DeviceKind, type Network } from "./model";
 import type { TraceEvent } from "./l2";
 import { ping, type PingResult } from "./l3";
+import { addDnsRecord, pingName, setDnsForwarder, setDnsServer, type DnsOutcome } from "./dns";
 import { applyAcl, defineAcl, natOverload, natStatic, setNatRole } from "./services";
 
 export interface TopoDevice {
@@ -26,6 +27,12 @@ export interface TopoDevice {
    * "nat inside g0/0", "nat outside g0/1", "nat overload g0/1", "nat static 10.0.0.5 203.0.113.9".
    */
   services?: string[];
+  /** Host: resolver address ("ip name-server"). */
+  dns?: string;
+  /** Host or router running DNS: records as "www.example.com 10.0.0.5". */
+  dnsRecords?: string[];
+  /** DNS server's upstream resolver address. */
+  dnsForwarder?: string;
 }
 
 export interface TopoSpec {
@@ -122,6 +129,22 @@ export function buildNetwork(spec: TopoSpec): { net: Network; problems: string[]
     if (d.kind === "router") applyServices(net, d.name, d.services ?? [], problems);
   }
   for (const d of spec.devices) {
+    if (d.dns) {
+      if (d.kind === "switch" || parseAddr(d.dns) === null) problems.push(`${d.name}: bad DNS server ${d.dns}`);
+      else setDnsServer(net, d.name, d.dns);
+    }
+    if (d.dnsForwarder) {
+      if (d.kind === "switch" || parseAddr(d.dnsForwarder) === null) problems.push(`${d.name}: bad DNS forwarder ${d.dnsForwarder}`);
+      else setDnsForwarder(net, d.name, d.dnsForwarder);
+    }
+    for (const line of d.dnsRecords ?? []) {
+      if (!line.trim()) continue;
+      const m = /^\s*(\S+)\s+(\S+)\s*$/.exec(line);
+      if (!m || parseAddr(m[2]) === null || d.kind === "switch") problems.push(`${d.name}: bad DNS record "${line}"`);
+      else addDnsRecord(net, d.name, m[1], m[2]);
+    }
+  }
+  for (const d of spec.devices) {
     for (const line of d.kind === "router" ? d.routes ?? [] : []) {
       if (!line.trim()) continue;
       const r = parseRouteLine(line);
@@ -191,6 +214,7 @@ export function describeEvent(e: TraceEvent): string {
     case "route": return `${e.device} routes ${e.dst} via ${e.nextHop} out ${e.iface} (TTL ${e.ttl})`;
     case "icmp": return `${e.device}: ${e.note}`;
     case "nat": return `${e.device} NAT: ${e.note}`;
+    case "conflict": return `${e.device} sees ${e.ip} claimed by two MACs: ${e.macs[0]} and ${e.macs[1]} (duplicate IP)`;
   }
 }
 
@@ -219,3 +243,21 @@ export function pingFrom(spec: TopoSpec, src: string, target: string): { result:
   if (!device(net, src).ifaces[0] || device(net, src).kind === "switch") return { result: null, error: "Pick a host or router as the source.", problems };
   return { result: ping(net, src, dst), problems };
 }
+
+/** `nslookup host` from `src` on a freshly built network, and a ping of the answer. */
+export function lookupFrom(spec: TopoSpec, src: string, host: string): { dns: DnsOutcome | null; ping?: PingResult; error?: string; problems: string[] } {
+  const { net, problems } = buildNetwork(spec);
+  const sd = net.devices.get(src);
+  if (!sd || sd.kind === "switch") return { dns: null, error: "Pick a host or router as the source.", problems };
+  const r = pingName(net, src, host);
+  return { dns: r.dns, ping: r.ping, problems };
+}
+
+export const describeDns = (o: DnsOutcome): string => {
+  switch (o.kind) {
+    case "answer": return `Answer ${formatIp(o.ip)} (via ${o.servers.join(" > ")})`;
+    case "nxdomain": return "NXDOMAIN: the server says that name does not exist";
+    case "servfail": return "SERVFAIL: the server could not get an answer upstream";
+    case "timeout": return `DNS timed out: ${o.reason}`;
+  }
+};

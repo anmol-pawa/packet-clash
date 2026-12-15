@@ -1,6 +1,6 @@
 // Fix-the-network challenges (8.3): a broken topology plus required/forbidden pings.
 // Graded by running the simulator, never by comparing to a hand-typed answer.
-import { describeOutcome, pingFrom, type TopoSpec } from "./topology";
+import { describeDns, describeOutcome, lookupFrom, pingFrom, type TopoSpec } from "./topology";
 
 export interface Check {
   from: string;
@@ -8,6 +8,12 @@ export interface Check {
   to: string;
   /** "ok" = a reply must come back; "fail" = it must not. */
   expect: "ok" | "fail";
+  /**
+   * "ping" (default): ICMP echo to a device or address.
+   * "lookup": `to` is a host name; ok = it resolves and the answer replies to a ping.
+   * "clean": like ping, but the ARP exchange must also show no duplicate-address conflict.
+   */
+  kind?: "ping" | "lookup" | "clean";
 }
 
 export interface Challenge {
@@ -27,17 +33,26 @@ export interface Challenge {
 export interface CheckResult { check: Check; passed: boolean; detail: string }
 
 export function gradeChallenge(spec: TopoSpec, c: Pick<Challenge, "checks">): { results: CheckResult[]; solved: boolean } {
-  const results = c.checks.map((check) => {
+  const results = c.checks.map((check): CheckResult => {
+    if (check.kind === "lookup") {
+      const l = lookupFrom(spec, check.from, check.to);
+      const ok = l.dns?.kind === "answer" && l.ping?.outcome.kind === "reply";
+      const detail = l.dns ? describeDns(l.dns) + (l.dns.kind === "answer" && l.ping ? `; ${describeOutcome(l.ping)}` : "") : l.error ?? "cannot look up";
+      return { check, passed: check.expect === "ok" ? ok : !ok, detail };
+    }
     const r = pingFrom(spec, check.from, check.to);
-    const replied = r.result?.outcome.kind === "reply";
-    const detail = r.result ? describeOutcome(r.result) : r.error ?? "cannot ping";
+    const conflict = check.kind === "clean" && !!r.result?.trace.some((e) => e.t === "conflict");
+    const replied = r.result?.outcome.kind === "reply" && !conflict;
+    const detail = conflict ? "Duplicate IP: two different MAC addresses answered the ARP request" : r.result ? describeOutcome(r.result) : r.error ?? "cannot ping";
     return { check, passed: check.expect === "ok" ? replied : !replied, detail };
   });
   return { results, solved: results.every((x) => x.passed) };
 }
 
 export const describeCheck = (c: Check): string =>
-  `${c.from} ${c.expect === "ok" ? "can" : "must not"} ping ${c.to}`;
+  c.kind === "lookup"
+    ? `${c.from} ${c.expect === "ok" ? "can" : "must not"} resolve and reach ${c.to}`
+    : `${c.from} ${c.expect === "ok" ? "can" : "must not"} ping ${c.to}${c.kind === "clean" ? " with no ARP conflict" : ""}`;
 
 const edit = (s: TopoSpec, name: string, patch: Partial<TopoSpec["devices"][number]>): TopoSpec => ({
   ...s, devices: s.devices.map((d) => (d.name === name ? { ...d, ...patch } : d)),
@@ -183,6 +198,51 @@ export const CHALLENGES: Challenge[] = [
     ],
     lesson: "Private RFC 1918 addresses are not routed on the Internet, so replies to 192.168.1.10 died at the ISP. PAT on R1 rewrote the source to its public address 203.0.113.2 and mapped replies back. Marking inside and outside interfaces is as necessary as the overload rule.",
     fix: (s) => edit(s, "R1", { services: ["nat inside g0/0", "nat outside g0/1", "nat overload g0/1"] }),
+  },
+  {
+    id: "wrong-dns",
+    title: "The name that goes nowhere",
+    brief: "The laptop can ping the web server by address, but a lookup of www.shop.example fails. The company resolver at 10.0.0.53 knows the name. Fix the laptop.",
+    spec: {
+      devices: [
+        { name: "Laptop", kind: "host", x: 40, y: 120, ip: "10.0.0.20/24", gateway: "10.0.0.1", dns: "10.0.0.35" },
+        { name: "SW1", kind: "switch", x: 120, y: 120 },
+        { name: "R1", kind: "router", x: 120, y: 40, ifaceIps: { "g0/0": "10.0.0.1/24" } },
+        { name: "Resolver", kind: "host", x: 210, y: 70, ip: "10.0.0.53/24", gateway: "10.0.0.1", dnsRecords: ["www.shop.example 10.0.0.80"] },
+        { name: "Web", kind: "host", x: 210, y: 170, ip: "10.0.0.80/24", gateway: "10.0.0.1" },
+      ],
+      cables: [["Laptop:eth0", "SW1:fa0/1"], ["R1:g0/0", "SW1:fa0/2"], ["Resolver:eth0", "SW1:fa0/3"], ["Web:eth0", "SW1:fa0/4"]],
+    },
+    checks: [{ from: "Laptop", to: "Web", expect: "ok" }, { from: "Laptop", to: "www.shop.example", expect: "ok", kind: "lookup" }],
+    hints: [
+      "Pinging the address works, so layers 1 to 3 are fine. What does the laptop need before it can turn a name into an address?",
+      "A host sends its DNS queries to the resolver address in its own settings. Is anything answering at that address?",
+      "The laptop points at 10.0.0.35, but the resolver lives at 10.0.0.53. Digits swapped.",
+    ],
+    lesson: "Name resolution is a separate step before any packet to the server. The laptop asked 10.0.0.35, where nothing runs DNS, so the query timed out even though the network was perfect. Always test by IP first to split a connectivity fault from a naming fault.",
+    fix: (s) => edit(s, "Laptop", { dns: "10.0.0.53" }),
+  },
+  {
+    id: "duplicate-ip",
+    title: "Two hosts, one address",
+    brief: "PC1 and PC3 were both given 192.168.1.10. PC2's pings to .10 are unreliable because two machines answer its ARP request. Give the newcomer a free address.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 40, y: 60, ip: "192.168.1.10/24" },
+        { name: "PC2", kind: "host", x: 40, y: 180, ip: "192.168.1.20/24" },
+        { name: "SW1", kind: "switch", x: 150, y: 120 },
+        { name: "PC3", kind: "host", x: 270, y: 120, ip: "192.168.1.10/24" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["PC2:eth0", "SW1:fa0/2"], ["PC3:eth0", "SW1:fa0/3"]],
+    },
+    checks: [{ from: "PC2", to: "192.168.1.10", expect: "ok", kind: "clean" }, { from: "PC2", to: "192.168.1.30", expect: "ok", kind: "clean" }],
+    hints: [
+      "The pings may even succeed. Look at the ARP exchange: how many machines answer the same question?",
+      "Every address on a subnet must belong to exactly one interface. List the addresses of all three hosts.",
+      "PC1 and PC3 share 192.168.1.10. Move PC3 to the unused 192.168.1.30 (PC2 is now checked on .30).",
+    ],
+    lesson: "ARP asks who has an IP and trusts every answer, so with two owners the cache flips between two MACs and traffic goes to either machine. Modern OSes send a gratuitous ARP probe to detect this and complain; DHCP servers probe or track leases to avoid handing out a duplicate.",
+    fix: (s) => edit(s, "PC3", { ip: "192.168.1.30/24" }),
   },
 ];
 

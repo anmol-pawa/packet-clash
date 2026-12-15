@@ -84,6 +84,7 @@ export function FixChallenge() {
               <>
                 <label className="text-xs">Address (CIDR)<input className={field} inputMode="decimal" value={d.ip ?? ""} onChange={(e) => update(d.name, { ip: e.target.value })} data-testid={`${d.name}-ip`} /></label>
                 <label className="text-xs">Gateway<input className={field} inputMode="decimal" value={d.gateway ?? ""} placeholder="none" onChange={(e) => update(d.name, { gateway: e.target.value || undefined })} data-testid={`${d.name}-gw`} /></label>
+                {d.dns !== undefined && <label className="text-xs">DNS server<input className={field} inputMode="decimal" value={d.dns} placeholder="none" onChange={(e) => update(d.name, { dns: e.target.value })} data-testid={`${d.name}-dns`} /></label>}
               </>
             ) : (
               <>

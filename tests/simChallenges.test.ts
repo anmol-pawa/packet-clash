@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHALLENGES, gradeChallenge } from "@/lib/net/sim/challenges";
-import { buildNetwork, parseRouteLine, pingFrom } from "@/lib/net/sim/topology";
+import { buildNetwork, lookupFrom, parseRouteLine, pingFrom } from "@/lib/net/sim/topology";
 
 describe("fix-the-network challenges", () => {
   it("has unique ids and three-rung hints", () => {
@@ -88,5 +88,49 @@ describe("fix-the-network challenges", () => {
     expect(parseRouteLine("10.0.0.0/8 via 1.2.3.4")).toEqual({ prefix: "10.0.0.0/8", nextHop: "1.2.3.4" });
     expect(parseRouteLine("10.0.0.0/8 1.2.3.4")).toBeNull();
     expect(parseRouteLine("10.0.0.0 via 1.2.3.4")).toBeNull();
+  });
+});
+
+describe("fix-the-network challenges 7-8 (DNS, duplicate IP)", () => {
+  const byId = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+
+  it("wrong DNS: the address pings fine, only the lookup fails with a timeout", () => {
+    const c = byId("wrong-dns");
+    const g = gradeChallenge(c.spec, c);
+    expect(g.results.map((r) => r.passed)).toEqual([true, false]);
+    expect(g.results[1].detail).toMatch(/DNS timed out/);
+    expect(lookupFrom(c.spec, "Laptop", "www.shop.example").dns?.kind).toBe("timeout");
+  });
+
+  it("wrong DNS: the right resolver answers 10.0.0.80, unknown names are NXDOMAIN", () => {
+    const fixed = byId("wrong-dns").fix(byId("wrong-dns").spec);
+    const l = lookupFrom(fixed, "Laptop", "WWW.shop.example");
+    expect(l.dns).toMatchObject({ kind: "answer", ip: 0x0a000050 });
+    expect(l.ping?.outcome.kind).toBe("reply");
+    expect(lookupFrom(fixed, "Laptop", "nope.example").dns?.kind).toBe("nxdomain");
+  });
+
+  it("wrong DNS: a resolver address that is unused is still a bad config, not a crash", () => {
+    const c = byId("wrong-dns");
+    const bad = { ...c.spec, devices: c.spec.devices.map((d) => (d.name === "Laptop" ? { ...d, dns: "banana" } : d)) };
+    expect(buildNetwork(bad).problems).toEqual(['Laptop: bad DNS server banana']);
+  });
+
+  it("duplicate IP: the ping still replies, but the ARP exchange shows two MACs", () => {
+    const c = byId("duplicate-ip");
+    const r = pingFrom(c.spec, "PC2", "192.168.1.10").result!;
+    expect(r.trace.filter((e) => e.t === "conflict")).toHaveLength(1);
+    const g = gradeChallenge(c.spec, c);
+    expect(g.results[0].passed).toBe(false);
+    expect(g.results[0].detail).toMatch(/Duplicate IP/);
+    expect(g.results[1].passed).toBe(false);
+  });
+
+  it("duplicate IP: moving PC1 instead of PC3 also fixes it, and a clean network has no conflict event", () => {
+    const c = byId("duplicate-ip");
+    const alt = { ...c.spec, devices: c.spec.devices.map((d) => (d.name === "PC1" ? { ...d, ip: "192.168.1.30/24" } : d)) };
+    const g = gradeChallenge(alt, c);
+    expect(g.solved).toBe(true);
+    expect(pingFrom(alt, "PC2", "192.168.1.30").result!.trace.some((e) => e.t === "conflict")).toBe(false);
   });
 });

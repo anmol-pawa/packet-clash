@@ -1033,3 +1033,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, tests, `build:pages` (196 files precached). Playwright desktop and iPhone 14: challenges 4-6 solved through the UI, no console errors, no horizontal overflow; iPhone screenshot reviewed.
 - Known gaps: services are free-text IOS-ish lines (no guided editor); ICMP only.
 - Next: 8.3c (wrong DNS server, duplicate IP, MTU black hole).
+
+## 2026-12-15: 8.3c Fix-the-network challenges 7-8 (wrong DNS server, duplicate IP)
+- Main was green locally, lock taken and released. Actions quota note applies and no Actions API access, so CI and the Pages deploy were not confirmed; relied on local verification. MTU black hole moved to 8.3d (the simulator has no packet size, DF bit or "fragmentation needed" yet).
+- **Added** simulator duplicate-address detection: an ARP reply whose sender IP is already cached with a different MAC emits a `conflict` trace event. `TopoSpec` gained `dns`, `dnsRecords`, `dnsForwarder` (applied by `buildNetwork`, bad values reported in `problems`), plus `lookupFrom` and `describeDns`.
+- **Added** check kinds `lookup` (name resolves and the answer replies to a ping) and `clean` (ping must reply with no ARP conflict) to `gradeChallenge`. Challenges `wrong-dns` (laptop points at 10.0.0.35 instead of 10.0.0.53) and `duplicate-ip`. `/lab/fix` shows a DNS server field for hosts that have one.
+- **Tests**: 7 new in `tests/simChallenges.test.ts` (broken as shipped, solved by fix, DNS timeout vs NXDOMAIN, conflict event, alternative fix, bad DNS address reported). 960 tests total.
+- Verified: lint, typecheck, 960 tests, `build:pages` (197 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: both challenges solved through the UI, no console errors, no horizontal overflow; screenshots reviewed.
+- Known gaps: duplicate IP is detected in ARP replies only (no gratuitous ARP probe); DNS is ICMP-modelled.
+- Next: 8.3d (MTU black hole needs sim packet size/DF/PMTUD, plus three more challenges).
