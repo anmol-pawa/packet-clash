@@ -14,6 +14,10 @@ export interface Check {
    * "clean": like ping, but the ARP exchange must also show no duplicate-address conflict.
    */
   kind?: "ping" | "lookup" | "clean";
+  /** Ping only: IP packet size in bytes, with the Don't Fragment bit, and whether the sender reacts to "fragmentation needed". */
+  size?: number;
+  df?: boolean;
+  pmtud?: boolean;
 }
 
 export interface Challenge {
@@ -40,7 +44,7 @@ export function gradeChallenge(spec: TopoSpec, c: Pick<Challenge, "checks">): { 
       const detail = l.dns ? describeDns(l.dns) + (l.dns.kind === "answer" && l.ping ? `; ${describeOutcome(l.ping)}` : "") : l.error ?? "cannot look up";
       return { check, passed: check.expect === "ok" ? ok : !ok, detail };
     }
-    const r = pingFrom(spec, check.from, check.to);
+    const r = pingFrom(spec, check.from, check.to, { size: check.size, df: check.df, pmtud: check.pmtud });
     const conflict = check.kind === "clean" && !!r.result?.trace.some((e) => e.t === "conflict");
     const replied = r.result?.outcome.kind === "reply" && !conflict;
     const detail = conflict ? "Duplicate IP: two different MAC addresses answered the ARP request" : r.result ? describeOutcome(r.result) : r.error ?? "cannot ping";
@@ -52,7 +56,7 @@ export function gradeChallenge(spec: TopoSpec, c: Pick<Challenge, "checks">): { 
 export const describeCheck = (c: Check): string =>
   c.kind === "lookup"
     ? `${c.from} ${c.expect === "ok" ? "can" : "must not"} resolve and reach ${c.to}`
-    : `${c.from} ${c.expect === "ok" ? "can" : "must not"} ping ${c.to}${c.kind === "clean" ? " with no ARP conflict" : ""}`;
+    : `${c.from} ${c.expect === "ok" ? "can" : "must not"} ping ${c.to}${c.kind === "clean" ? " with no ARP conflict" : ""}${c.size ? ` (${c.size}-byte packets${c.df ? ", DF set" : ""})` : ""}`;
 
 const edit = (s: TopoSpec, name: string, patch: Partial<TopoSpec["devices"][number]>): TopoSpec => ({
   ...s, devices: s.devices.map((d) => (d.name === name ? { ...d, ...patch } : d)),
@@ -243,6 +247,32 @@ export const CHALLENGES: Challenge[] = [
     ],
     lesson: "ARP asks who has an IP and trusts every answer, so with two owners the cache flips between two MACs and traffic goes to either machine. Modern OSes send a gratuitous ARP probe to detect this and complain; DHCP servers probe or track leases to avoid handing out a duplicate.",
     fix: (s) => edit(s, "PC3", { ip: "192.168.1.30/24" }),
+  },
+  {
+    id: "mtu-blackhole",
+    title: "The packets that vanish",
+    brief: "Small pings from PC1 to the server work, but anything near full size (1500-byte packets with Don't Fragment set, like TCP data) just times out. The path crosses a 1400-byte link. Make full-size traffic work.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 120, ip: "192.168.1.10/24", gateway: "192.168.1.1", mtu: 1500 },
+        { name: "R1", kind: "router", x: 110, y: 120, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "172.16.0.1/30" }, routes: ["10.0.0.0/24 via 172.16.0.2"],
+          services: ["acl EDGE: deny icmp host 172.16.0.2 any", "acl EDGE: permit icmp any any", "apply g0/1 in EDGE"] },
+        { name: "R2", kind: "router", x: 210, y: 120, ifaceIps: { "g0/0": "172.16.0.2/30", "g0/1": "10.0.0.1/24" }, routes: ["192.168.1.0/24 via 172.16.0.1"], ifaceMtu: { "g0/1": 1400 } },
+        { name: "Server", kind: "host", x: 290, y: 120, ip: "10.0.0.10/24", gateway: "10.0.0.1" },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["R1:g0/1", "R2:g0/0"], ["R2:g0/1", "Server:eth0"]],
+    },
+    checks: [
+      { from: "PC1", to: "Server", expect: "ok" },
+      { from: "PC1", to: "Server", expect: "ok", size: 1500, df: true, pmtud: true },
+    ],
+    hints: [
+      "Small packets pass and big ones vanish silently. A silent drop of only large DF packets points at MTU, not routing.",
+      "R2's LAN-facing link has MTU 1400. It drops a 1500-byte DF packet and sends ICMP 'fragmentation needed' back from 172.16.0.2. Does that message reach PC1?",
+      "R1's ACL denies ICMP from 172.16.0.2, which swallows the 'fragmentation needed' message. Remove that deny line (or lower PC1's MTU to 1400).",
+    ],
+    lesson: "Path MTU discovery relies on ICMP type 3 code 4 coming back from the router with the smaller link. A firewall or ACL that drops all ICMP creates a black hole: the sender keeps retrying full-size packets that die silently while small ones work. Allow that ICMP message, or clamp the MSS or MTU at the edge.",
+    fix: (s) => edit(s, "R1", { services: ["acl EDGE: permit icmp any any", "apply g0/1 in EDGE"] }),
   },
 ];
 

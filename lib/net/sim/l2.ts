@@ -11,7 +11,7 @@ export type Payload =
   | { kind: "arp-request"; senderIp: number; targetIp: number }
   | { kind: "arp-reply"; senderIp: number; targetIp: number }
   | { kind: "dhcp"; msg: DhcpMsg }
-  | { kind: "ip"; src: number; dst: number; ttl: number; icmp: Icmp };
+  | { kind: "ip"; src: number; dst: number; ttl: number; icmp: Icmp; /** IP total length in bytes (default 84, a 56-byte ping). */ size?: number; /** Don't Fragment flag. */ df?: boolean };
 
 /** DHCP messages (RFC 2131), carried straight over L2 here: the client has no address yet. */
 export interface DhcpMsg {
@@ -32,7 +32,7 @@ export interface DhcpMsg {
 export type Icmp =
   | { type: "echo-request"; id: number; seq: number }
   | { type: "echo-reply"; id: number; seq: number }
-  | { type: "unreachable"; code: 0 | 1 | 13; quoted: number; id: number; seq: number }
+  | { type: "unreachable"; code: 0 | 1 | 4 | 13; quoted: number; id: number; seq: number; /** Code 4 (fragmentation needed): next-hop MTU, RFC 1191. */ mtu?: number }
   | { type: "time-exceeded"; quoted: number; id: number; seq: number };
 
 export interface Frame {

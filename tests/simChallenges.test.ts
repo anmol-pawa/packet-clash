@@ -134,3 +134,29 @@ describe("fix-the-network challenges 7-8 (DNS, duplicate IP)", () => {
     expect(pingFrom(alt, "PC2", "192.168.1.30").result!.trace.some((e) => e.t === "conflict")).toBe(false);
   });
 });
+
+describe("MTU, DF and path MTU discovery (8.3d)", () => {
+  const c = CHALLENGES.find((x) => x.id === "mtu-blackhole")!;
+  const big = { size: 1500, df: true };
+  it("small pings work, full-size DF pings time out silently behind the ICMP filter", () => {
+    expect(pingFrom(c.spec, "PC1", "Server").result?.outcome.kind).toBe("reply");
+    expect(pingFrom(c.spec, "PC1", "Server", big).result?.outcome.kind).toBe("timeout");
+  });
+  it("with ICMP allowed the sender is told MTU 1400 (RFC 1191)", () => {
+    const fixed = c.fix(c.spec);
+    const o = pingFrom(fixed, "PC1", "Server", big).result!.outcome;
+    expect(o).toMatchObject({ kind: "unreachable", code: 4, mtu: 1400 });
+    expect(pingFrom(fixed, "PC1", "Server", { ...big, pmtud: true }).result?.outcome.kind).toBe("reply");
+  });
+  it("lowering PC1's MTU to 1400 also fixes it, even with the filter in place", () => {
+    const s = { ...c.spec, devices: c.spec.devices.map((d) => (d.name === "PC1" ? { ...d, mtu: 1400 } : d)) };
+    expect(pingFrom(s, "PC1", "Server", { ...big, pmtud: true }).result?.outcome.kind).toBe("reply");
+  });
+  it("without DF the router fragments and the packet gets through", () => {
+    expect(pingFrom(c.spec, "PC1", "Server", { size: 1500 }).result?.outcome.kind).toBe("reply");
+  });
+  it("a bad MTU is reported, not thrown", () => {
+    const s = { ...c.spec, devices: c.spec.devices.map((d) => (d.name === "PC1" ? { ...d, mtu: 10 } : d)) };
+    expect(buildNetwork(s).problems[0]).toMatch(/bad MTU/);
+  });
+});

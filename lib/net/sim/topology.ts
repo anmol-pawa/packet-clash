@@ -33,6 +33,10 @@ export interface TopoDevice {
   dnsRecords?: string[];
   /** DNS server's upstream resolver address. */
   dnsForwarder?: string;
+  /** Host: interface MTU in bytes (default 1500). */
+  mtu?: number;
+  /** Router: interface name -> MTU in bytes. */
+  ifaceMtu?: Record<string, number>;
 }
 
 export interface TopoSpec {
@@ -121,6 +125,14 @@ export function buildNetwork(spec: TopoSpec): { net: Network; problems: string[]
     }
   }
   for (const [a, b] of spec.cables) connect(net, a, b);
+  const setMtu = (dev: string, nic: string, v: number): void => {
+    if (!Number.isInteger(v) || v < 68 || v > 9216) problems.push(`${dev} ${nic}: bad MTU ${v}`);
+    else device(net, dev).ifaces.find((i) => i.name === nic)!.mtu = v;
+  };
+  for (const d of spec.devices) {
+    if (d.kind === "host" && d.mtu !== undefined) setMtu(d.name, "eth0", d.mtu);
+    if (d.kind === "router") for (const [p, v] of Object.entries(d.ifaceMtu ?? {})) setMtu(d.name, p, v);
+  }
   for (const d of spec.devices) {
     for (const line of d.kind === "switch" ? d.ports ?? [] : []) {
       if (!line.trim()) continue;
@@ -222,7 +234,7 @@ export function describeOutcome(r: PingResult): string {
   const o = r.outcome;
   switch (o.kind) {
     case "reply": return `Reply from ${formatIp(o.from)}`;
-    case "unreachable": return `Destination unreachable from ${formatIp(o.from)} (code ${o.code})`;
+    case "unreachable": return o.code === 4 ? `Fragmentation needed and DF set (from ${formatIp(o.from)}, next-hop MTU ${o.mtu})` : `Destination unreachable from ${formatIp(o.from)} (code ${o.code})`;
     case "time-exceeded": return `TTL expired in transit at ${formatIp(o.from)}`;
     case "no-route": return "No route to the destination from the source";
     case "timeout": return "Request timed out";
@@ -230,7 +242,7 @@ export function describeOutcome(r: PingResult): string {
 }
 
 /** Ping from `src` to a device name or dotted address, on a freshly built network. */
-export function pingFrom(spec: TopoSpec, src: string, target: string): { result: PingResult | null; error?: string; problems: string[] } {
+export function pingFrom(spec: TopoSpec, src: string, target: string, opts: { size?: number; df?: boolean; pmtud?: boolean } = {}): { result: PingResult | null; error?: string; problems: string[] } {
   const { net, problems } = buildNetwork(spec);
   let dst: number | null = parseAddr(target);
   if (dst === null) {
@@ -241,7 +253,7 @@ export function pingFrom(spec: TopoSpec, src: string, target: string): { result:
     dst = c.ip;
   }
   if (!device(net, src).ifaces[0] || device(net, src).kind === "switch") return { result: null, error: "Pick a host or router as the source.", problems };
-  return { result: ping(net, src, dst), problems };
+  return { result: ping(net, src, dst, opts), problems };
 }
 
 /** `nslookup host` from `src` on a freshly built network, and a ping of the answer. */

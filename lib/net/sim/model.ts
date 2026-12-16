@@ -10,6 +10,8 @@ export interface Iface {
   name: string;
   mac: string;
   up: boolean;
+  /** IP MTU in bytes (default 1500). */
+  mtu?: number;
   /** Layer 3 address (hosts, routers). */
   ip?: number;
   prefix?: number;

@@ -6,6 +6,9 @@ import { device, iface, sameSubnet, type Device, type Network } from "./model";
 import { checkAcl, describeVerdict, natInbound, natOutbound } from "./services";
 
 export const DEFAULT_TTL = 64;
+export const DEFAULT_MTU = 1500;
+/** A default `ping` is 56 data bytes + 8 ICMP + 20 IP. */
+export const DEFAULT_SIZE = 84;
 
 /** Connected + static routes, plus a default route via the gateway for hosts. */
 export function routesOf(d: Device): Route[] {
@@ -47,7 +50,7 @@ function resolve(net: Network, d: Device, nicName: string, target: number, trace
 
 export type PingOutcome =
   | { kind: "reply"; from: number }
-  | { kind: "unreachable"; from: number; code: 0 | 1 | 13 }
+  | { kind: "unreachable"; from: number; code: 0 | 1 | 4 | 13; mtu?: number }
   | { kind: "time-exceeded"; from: number }
   | { kind: "no-route" }
   | { kind: "timeout" };
@@ -111,7 +114,7 @@ function makeHandler(ctx: Ctx): IpHandler {
         trace.push({ t: "deliver", device: d.name, note: `ICMP ${m.type} from ${formatIp(p.src)}` });
         if (m.type === "echo-reply") ctx.outcome = { kind: "reply", from: p.src };
         else if (m.type === "time-exceeded") ctx.outcome = { kind: "time-exceeded", from: p.src };
-        else ctx.outcome = { kind: "unreachable", from: p.src, code: m.code };
+        else ctx.outcome = { kind: "unreachable", from: p.src, code: m.code, mtu: m.type === "unreachable" ? m.mtu : undefined };
       }
       return;
     }
@@ -142,6 +145,15 @@ function makeHandler(ctx: Ctx): IpHandler {
     }
     const outAcl = checkAcl(d, egress.aclOut, out.src, out.dst);
     if (!outAcl.permitted) return refuse(`${describeVerdict(outAcl)} (out on ${hop.iface})`);
+    const outMtu = egress.mtu ?? DEFAULT_MTU;
+    if ((out.size ?? DEFAULT_SIZE) > outMtu) {
+      if (out.df) {
+        trace.push({ t: "drop", device: d.name, iface: hop.iface, reason: `${out.size} bytes exceed MTU ${outMtu} and DF is set` });
+        if (aboutEcho && nic.ip !== undefined) respond(net, d, nic.ip, p.src, { type: "unreachable", code: 4, quoted: p.dst, id, seq, mtu: outMtu }, trace, queue, onIp);
+        return;
+      }
+      trace.push({ t: "icmp", device: d.name, note: `fragments ${out.size} bytes to fit MTU ${outMtu}` });
+    }
     const sent = emit(net, d, hop, out, trace, queue, onIp);
     if (!sent && aboutEcho && nic.ip !== undefined) respond(net, d, nic.ip, p.src, { type: "unreachable", code: 1, quoted: p.dst, id, seq }, trace, queue, onIp);
   };
@@ -151,7 +163,7 @@ function makeHandler(ctx: Ctx): IpHandler {
 export interface PingResult { outcome: PingOutcome; trace: TraceEvent[]; looped: boolean }
 
 /** One ICMP echo from host `name` to `dst`. Deterministic: no clocks, no randomness. */
-export function ping(net: Network, name: string, dst: string | number, o: { ttl?: number; trace?: TraceEvent[] } = {}): PingResult {
+export function ping(net: Network, name: string, dst: string | number, o: { ttl?: number; trace?: TraceEvent[]; /** IP total length; capped at the source MTU like a TCP sender would. */ size?: number; df?: boolean; /** On "fragmentation needed", retry once at the reported MTU (path MTU discovery). */ pmtud?: boolean } = {}): PingResult {
   const d = device(net, name);
   const dstIp = typeof dst === "string" ? parseIp(dst) : dst;
   const trace = o.trace ?? [];
@@ -165,7 +177,8 @@ export function ping(net: Network, name: string, dst: string | number, o: { ttl?
   const hop = lookup(d, dstIp);
   if (!hop) { trace.push({ t: "drop", device: name, iface: src.name, reason: `no route to ${formatIp(dstIp)}` }); return { outcome: { kind: "no-route" }, trace, looped: false }; }
   const nic = iface(net, { device: name, iface: hop.iface });
-  const pkt = { kind: "ip" as const, src: nic.ip!, dst: dstIp, ttl: o.ttl ?? DEFAULT_TTL, icmp: { type: "echo-request" as const, id: ctx.id, seq: ctx.seq } };
+  const size = o.size === undefined ? undefined : Math.min(o.size, nic.mtu ?? DEFAULT_MTU);
+  const pkt = { kind: "ip" as const, src: nic.ip!, dst: dstIp, ttl: o.ttl ?? DEFAULT_TTL, icmp: { type: "echo-request" as const, id: ctx.id, seq: ctx.seq }, size, df: o.df };
   trace.push({ t: "send", device: name, iface: hop.iface, note: `ICMP echo request to ${formatIp(dstIp)} (TTL ${pkt.ttl})` });
   emit(net, d, hop, pkt, trace, queue, onIp);
   // Drain the packets queued by emit through the L2 engine.
@@ -175,7 +188,12 @@ export function ping(net: Network, name: string, dst: string | number, o: { ttl?
     const r = run(net, { device: name, iface: hop.iface }, first.frame, trace, onIp);
     looped = r.looped;
   }
-  return { outcome: ctx.outcome ?? { kind: "timeout" }, trace, looped };
+  const outcome: PingOutcome = ctx.outcome ?? { kind: "timeout" };
+  if (o.pmtud && o.df && outcome.kind === "unreachable" && outcome.code === 4 && outcome.mtu !== undefined && size !== undefined && outcome.mtu < size) {
+    trace.push({ t: "icmp", device: name, note: `path MTU ${outcome.mtu} learned, resending smaller` });
+    return ping(net, name, dstIp, { ...o, size: outcome.mtu, pmtud: false, trace });
+  }
+  return { outcome, trace, looped };
 }
 
 export interface TraceHop { ttl: number; from: number | null; outcome: PingOutcome["kind"] }

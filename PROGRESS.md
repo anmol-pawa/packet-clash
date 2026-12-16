@@ -1042,3 +1042,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 960 tests, `build:pages` (197 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: both challenges solved through the UI, no console errors, no horizontal overflow; screenshots reviewed.
 - Known gaps: duplicate IP is detected in ARP replies only (no gratuitous ARP probe); DNS is ICMP-modelled.
 - Next: 8.3d (MTU black hole needs sim packet size/DF/PMTUD, plus three more challenges).
+
+## 2026-12-16: 8.3d Fix-the-network challenge 9 (MTU black hole) with sim MTU/DF/PMTUD
+- Main was green locally, lock taken and released. Actions quota note applies and no Actions API access, so CI and the Pages deploy were not confirmed; relied on local verification.
+- **Added** to the simulator: per-interface `mtu` (default 1500), IP packet `size` and `df`, ICMP unreachable code 4 "fragmentation needed" carrying the next-hop MTU (RFC 1191), router fragmentation when DF is clear, host send size capped at its MTU, and an opt-in `pmtud` retry at the reported MTU. `TopoSpec` gained host `mtu` and router `ifaceMtu` (bad values reported in `problems`). Checks gained `size`, `df`, `pmtud`.
+- **Added** challenge `mtu-blackhole`: an ACL on R1 swallows ICMP from R2, so full-size DF pings time out while small ones work. Two valid fixes (permit the ICMP, or lower PC1's MTU to 1400). `/lab/fix` shows an MTU field for hosts.
+- **Tests**: 5 new in `tests/simChallenges.test.ts` (silent timeout, code 4 with MTU 1400, PMTUD retry, host-MTU fix, no-DF fragmentation, bad MTU). 966 tests total.
+- Verified: lint, typecheck, 966 tests, `build:pages` (197 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: challenge 9 solved through the UI, no console errors, no horizontal overflow; iPhone screenshot reviewed.
+- Known gaps: fragmentation is modelled as success (no fragment reassembly); ACLs cannot match ICMP type, so the filter is by source address; router MTU is not editable in the UI.
+- Next: 8.3e (three more challenges), then 8.4 IOS-style CLI emulator.
