@@ -1051,3 +1051,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 966 tests, `build:pages` (197 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: challenge 9 solved through the UI, no console errors, no horizontal overflow; iPhone screenshot reviewed.
 - Known gaps: fragmentation is modelled as success (no fragment reassembly); ACLs cannot match ICMP type, so the filter is by source address; router MTU is not editable in the UI.
 - Next: 8.3e (three more challenges), then 8.4 IOS-style CLI emulator.
+
+## 2026-12-22: 8.3e Fix-the-network challenges 10-12 (closes 8.3)
+- Main was green on CI and Pages at 7ef115b; lock taken and released.
+- **Added** to the simulator: stateful inspection on a router interface (`inspect g0/1`; only replies and ICMP errors of sessions seen leaving may come back, everything else is dropped silently), `trunk native N` port lines, DHCP hosts and pools in `TopoSpec` with `helper g0/0 <server>` relay (clients run real DORA when the network is built).
+- **Added** challenges `native-vlan` (VLAN 10 leaks into VLAN 1), `dhcp-relay` (no `ip helper-address`), `asymmetric-firewall` (the reply returns through a firewall with no session; removing inspection fails the forbidden check). `/lab/fix` shows DHCP hosts and pools, and the number buttons are now at least 44 px wide.
+- **Tests**: 8 new in `tests/simChallenges.test.ts`, 974 total.
+- Verified: lint, typecheck, tests, `build:pages` (197 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: challenges 10-12 checked broken then solved through the UI, no console errors, no horizontal overflow; screenshots reviewed.
+- Known gaps: inspection models ICMP echo only (no TCP state or timeouts); no spanning tree in the simulator. `npm audit` reports critical advisories for `next` up to 16.4.4 (server features; the site is a static export): bump `next` in a small separate change.
+- Next: 8.4a IOS-style CLI parser, modes and core `show` commands.

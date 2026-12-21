@@ -2,6 +2,7 @@
 // Order of operations follows IOS: inbound ACL, (outside to inside NAT), routing, (inside to outside NAT), outbound ACL.
 import { evaluateAcl, parseAclLine, type AclVerdict } from "../acl";
 import { formatIp, parseIp } from "../ipv4";
+import type { Icmp } from "./l2";
 import { device, ep, iface, type Device, type NatConfig, type NatEntry, type Network } from "./model";
 
 function router(net: Network, name: string): Device {
@@ -42,6 +43,31 @@ export const describeVerdict = (v: AclDecision): string =>
 function natOf(d: Device): NatConfig {
   d.nat ??= { statics: [], table: [] };
   return d.nat;
+}
+
+/** Stateful inspection on an interface (the job of IOS `ip inspect` or a zone firewall), modelled for ICMP echo. */
+export function setInspect(net: Network, target: string): void {
+  const e = ep(target);
+  router(net, e.device);
+  iface(net, e).inspect = true;
+}
+
+const sessionKey = (src: number, dst: number, id: number): string => `${src}>${dst}>${id}`;
+
+/** An echo request leaving through an inspected interface opens a session. */
+export function openSession(d: Device, src: number, dst: number, id: number): void {
+  (d.sessions ??= new Set()).add(sessionKey(src, dst, id));
+}
+
+/**
+ * May this packet come in through an inspected interface? Only an echo reply, or an ICMP error
+ * quoting the request, of a session this router saw leave. Anything unsolicited is refused.
+ */
+export function inSession(d: Device, p: { src: number; dst: number; icmp: Icmp }): boolean {
+  const m = p.icmp;
+  if (m.type === "echo-request") return false;
+  const far = m.type === "echo-reply" ? p.src : m.quoted;
+  return d.sessions?.has(sessionKey(p.dst, far, m.id)) ?? false;
 }
 
 /** `ip nat inside` / `ip nat outside` on an interface. */

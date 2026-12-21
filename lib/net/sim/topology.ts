@@ -5,7 +5,8 @@ import { addHost, addRoute, addRouter, addSwitch, connect, createNetwork, device
 import type { TraceEvent } from "./l2";
 import { ping, type PingResult } from "./l3";
 import { addDnsRecord, pingName, setDnsForwarder, setDnsServer, type DnsOutcome } from "./dns";
-import { applyAcl, defineAcl, natOverload, natStatic, setNatRole } from "./services";
+import { addDhcpPool, dhcpClient, setHelper } from "./dhcp";
+import { applyAcl, defineAcl, natOverload, natStatic, setInspect, setNatRole } from "./services";
 
 export interface TopoDevice {
   name: string;
@@ -19,14 +20,19 @@ export interface TopoDevice {
   ifaceIps?: Record<string, string>;
   /** Router static routes as "10.0.0.0/24 via 172.16.0.2". */
   routes?: string[];
-  /** Switch port modes, one per line: "fa0/1 access 10" or "fa0/8 trunk" (optionally "trunk allowed 10,20"). */
+  /** Switch port modes, one per line: "fa0/1 access 10" or "fa0/8 trunk" (optionally "trunk native 99 allowed 10,20"). */
   ports?: string[];
   /**
    * Router services, one per line (IOS-flavoured):
    * "acl NAME: deny icmp host 10.0.0.5 any", "apply g0/0 in NAME",
-   * "nat inside g0/0", "nat outside g0/1", "nat overload g0/1", "nat static 10.0.0.5 203.0.113.9".
+   * "nat inside g0/0", "nat outside g0/1", "nat overload g0/1", "nat static 10.0.0.5 203.0.113.9",
+   * "helper g0/0 10.0.0.5" (ip helper-address), "inspect g0/1" (stateful firewall on that interface).
    */
   services?: string[];
+  /** Host: gets address, mask and gateway from DHCP instead of `ip` and `gateway`. */
+  dhcp?: boolean;
+  /** Host or router serving DHCP: pools as "NAME 10.0.0.0/24 gateway 10.0.0.1". */
+  dhcpPools?: string[];
   /** Host: resolver address ("ip name-server"). */
   dns?: string;
   /** Host or router running DNS: records as "www.example.com 10.0.0.5". */
@@ -164,6 +170,16 @@ export function buildNetwork(spec: TopoSpec): { net: Network; problems: string[]
       else addRoute(net, d.name, r.prefix, r.nextHop);
     }
   }
+  for (const d of spec.devices) {
+    for (const line of d.dhcpPools ?? []) {
+      if (!line.trim()) continue;
+      const m = /^\s*(\S+)\s+(\S+)\s+gateway\s+(\S+)\s*$/i.exec(line);
+      if (!m || !parseCidr(m[2]) || parseAddr(m[3]) === null || d.kind === "switch") problems.push(`${d.name}: bad DHCP pool "${line}"`);
+      else try { addDhcpPool(net, d.name, { name: m[1], network: m[2], gateway: m[3] }); } catch (e) { problems.push(`${d.name}: bad DHCP pool "${line}" (${(e as Error).message})`); }
+    }
+  }
+  // Clients run DORA last, once cabling, VLANs and routes are all in place. No answer leaves them without an address.
+  for (const d of spec.devices) if (d.kind === "host" && d.dhcp) dhcpClient(net, d.name);
   return { net, problems };
 }
 
@@ -176,8 +192,11 @@ function applyPortLine(net: Network, sw: string, line: string): void {
     if (!Number.isInteger(v)) throw new Error("access needs a VLAN number");
     setAccess(net, target, v);
   } else {
-    const am = /^allowed\s+([\d,\s]+)$/i.exec(m[3] ?? "");
-    setTrunk(net, target, am ? { allowed: am[1].split(",").map((x) => Number(x.trim())).filter(Number.isFinite) } : {});
+    const am = /^\s*(?:native\s+(\d+))?\s*(?:allowed\s+([\d,\s]+))?$/i.exec(m[3] ?? "");
+    if (!am) throw new Error("expected 'trunk [native N] [allowed 10,20]'");
+    const native = am[1] === undefined ? undefined : Number(am[1]);
+    if (native !== undefined && (native < 1 || native > 4094)) throw new Error(`bad VLAN ${native}`);
+    setTrunk(net, target, { native, allowed: am[2]?.split(",").map((x) => Number(x.trim())).filter(Number.isFinite) });
   }
 }
 
@@ -194,13 +213,17 @@ function applyServices(net: Network, name: string, lines: readonly string[], pro
     else if ((m = /^apply\s+(\S+)\s+(in|out)\s+(\S+)$/i.exec(l))) applies.push([m[1], m[2].toLowerCase() as "in" | "out", m[3]]);
     else if ((m = /^nat\s+(inside|outside)\s+(\S+)$/i.exec(l))) later.push(() => setNatRole(net, `${name}:${m![2]}`, m![1].toLowerCase() as "inside" | "outside"));
     else if ((m = /^nat\s+overload\s+(\S+)$/i.exec(l))) later.push(() => natOverload(net, name, m![1]));
+    else if ((m = /^helper\s+(\S+)\s+(\S+)$/i.exec(l))) {
+      if (parseAddr(m[2]) === null) bad(l, "bad server address");
+      else later.push(() => setHelper(net, `${name}:${m![1]}`, m![2]));
+    } else if ((m = /^inspect\s+(\S+)$/i.exec(l))) later.push(() => setInspect(net, `${name}:${m![1]}`));
     else if ((m = /^nat\s+static\s+(\S+)\s+(\S+)$/i.exec(l))) later.push(() => natStatic(net, name, m![1], m![2]));
     else { bad(l, "unknown command"); continue; }
   }
   const attempt = (l: string, f: () => void) => { try { f(); } catch (e) { bad(l, (e as Error).message); } };
   for (const [a, lns] of acls) attempt(`acl ${a}`, () => defineAcl(net, name, a, lns));
   for (const [p, dir, a] of applies) attempt(`apply ${p} ${dir} ${a}`, () => applyAcl(net, `${name}:${p}`, a, dir));
-  later.forEach((f) => attempt("nat", f));
+  later.forEach((f) => attempt("service", f));
 }
 
 /** Devices touched by a trace in order, consecutive repeats collapsed: the path the packet animation follows. */
@@ -245,6 +268,8 @@ export function describeOutcome(r: PingResult): string {
 export function pingFrom(spec: TopoSpec, src: string, target: string, opts: { size?: number; df?: boolean; pmtud?: boolean } = {}): { result: PingResult | null; error?: string; problems: string[] } {
   const { net, problems } = buildNetwork(spec);
   let dst: number | null = parseAddr(target);
+  if (spec.devices.find((d) => d.name === src)?.dhcp && net.devices.get(src)?.ifaces[0].ip === undefined) return { result: null, error: `${src} has no address: no DHCP offer reached it.`, problems };
+  if (dst === null && spec.devices.find((d) => d.name === target)?.dhcp) dst = net.devices.get(target)!.ifaces[0].ip ?? null;
   if (dst === null) {
     const t = spec.devices.find((d) => d.name === target);
     const ip = t ? (t.kind === "host" ? t.ip : Object.values(t.ifaceIps ?? {})[0]) : undefined;

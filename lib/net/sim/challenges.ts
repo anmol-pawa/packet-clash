@@ -274,6 +274,84 @@ export const CHALLENGES: Challenge[] = [
     lesson: "Path MTU discovery relies on ICMP type 3 code 4 coming back from the router with the smaller link. A firewall or ACL that drops all ICMP creates a black hole: the sender keeps retrying full-size packets that die silently while small ones work. Allow that ICMP message, or clamp the MSS or MTU at the edge.",
     fix: (s) => edit(s, "R1", { services: ["acl EDGE: permit icmp any any", "apply g0/1 in EDGE"] }),
   },
+  {
+    id: "native-vlan",
+    title: "The leaky trunk",
+    brief: "PC1 and PC2 are both in VLAN 10, on two switches joined by a trunk, but PC1 cannot reach PC2. Worse, PC1 can reach the guest PC, which sits in VLAN 1. Fix the trunk.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 70, ip: "192.168.10.11/24" },
+        { name: "SW1", kind: "switch", x: 110, y: 120, ports: ["fa0/1 access 10", "fa0/8 trunk native 10"] },
+        { name: "SW2", kind: "switch", x: 210, y: 120, ports: ["fa0/1 access 10", "fa0/2 access 1", "fa0/8 trunk"] },
+        { name: "PC2", kind: "host", x: 290, y: 70, ip: "192.168.10.12/24" },
+        { name: "Guest", kind: "host", x: 290, y: 180, ip: "192.168.10.99/24" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["SW1:fa0/8", "SW2:fa0/8"], ["SW2:fa0/1", "PC2:eth0"], ["SW2:fa0/2", "Guest:eth0"]],
+    },
+    checks: [
+      { from: "PC1", to: "PC2", expect: "ok" },
+      { from: "PC2", to: "PC1", expect: "ok" },
+      { from: "PC1", to: "Guest", expect: "fail" },
+    ],
+    hints: [
+      "Traffic crosses between VLAN 10 and VLAN 1 somewhere. Which link carries more than one VLAN?",
+      "A trunk sends its native VLAN untagged. The receiver files an untagged frame under its own native VLAN. Compare the two ends.",
+      "SW1 says 'trunk native 10' while SW2 keeps the default native VLAN 1. Make both ends match.",
+    ],
+    lesson: "802.1Q sends the native VLAN without a tag, so SW1's VLAN 10 frames arrived at SW2 as VLAN 1: PC2 never saw them and the guest did. Set the same native VLAN on both ends, ideally an unused one. Real Cisco switches log a CDP native VLAN mismatch, and per-VLAN spanning tree may block the affected VLANs; this simulator has no spanning tree, so you see the raw leak.",
+    fix: (s) => edit(s, "SW1", { ports: ["fa0/1 access 10", "fa0/8 trunk"] }),
+  },
+  {
+    id: "dhcp-relay",
+    title: "No address for the new office",
+    brief: "PC1 and PC2 are set to DHCP, but neither gets an address. The DHCP server has a pool for them and sits on another subnet behind R1. Fix R1.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 60, dhcp: true },
+        { name: "PC2", kind: "host", x: 30, y: 180, dhcp: true },
+        { name: "SW1", kind: "switch", x: 110, y: 120 },
+        { name: "R1", kind: "router", x: 190, y: 120, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "10.0.0.1/24" }, services: [] },
+        { name: "DHCP", kind: "host", x: 280, y: 120, ip: "10.0.0.5/24", gateway: "10.0.0.1", dhcpPools: ["OFFICE 192.168.1.0/24 gateway 192.168.1.1"] },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["PC2:eth0", "SW1:fa0/2"], ["SW1:fa0/3", "R1:g0/0"], ["R1:g0/1", "DHCP:eth0"]],
+    },
+    checks: [
+      { from: "PC1", to: "DHCP", expect: "ok" },
+      { from: "PC2", to: "DHCP", expect: "ok" },
+      { from: "PC1", to: "PC2", expect: "ok" },
+    ],
+    hints: [
+      "A new client has no address, so how does it ask for one? Think about how far that kind of packet travels.",
+      "DHCP discover is a broadcast, and routers do not forward broadcasts. Something on R1 must pass it on to 10.0.0.5.",
+      "Add a relay on the interface that faces the clients: helper g0/0 10.0.0.5 (IOS: ip helper-address 10.0.0.5).",
+    ],
+    lesson: "DHCP discovery is a broadcast, so it stops at the router. ip helper-address on the client-facing interface relays it as unicast and writes that interface's address into the giaddr field; the server uses giaddr to pick the pool, so one server can serve many subnets. Without a lease, many hosts fall back to a 169.254.x.x link-local address.",
+    fix: (s) => edit(s, "R1", { services: ["helper g0/0 10.0.0.5"] }),
+  },
+  {
+    id: "asymmetric-firewall",
+    title: "Out one door, back the other",
+    brief: "Two stateful firewalls sit side by side. PC1's requests reach the server, yet no reply arrives. Fix the routing. The server must still not be able to start a connection to PC1.",
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 24, y: 120, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "R1", kind: "router", x: 86, y: 120, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "172.16.1.1/30", "g0/2": "172.16.3.1/30" }, routes: ["10.0.0.0/24 via 172.16.1.2"] },
+        { name: "FW-A", kind: "router", x: 160, y: 60, ifaceIps: { "g0/0": "172.16.1.2/30", "g0/1": "172.16.2.1/30" }, routes: ["10.0.0.0/24 via 172.16.2.2", "192.168.1.0/24 via 172.16.1.1"], services: ["inspect g0/1"] },
+        { name: "FW-B", kind: "router", x: 160, y: 180, ifaceIps: { "g0/0": "172.16.3.2/30", "g0/1": "172.16.4.1/30" }, routes: ["10.0.0.0/24 via 172.16.4.2", "192.168.1.0/24 via 172.16.3.1"], services: ["inspect g0/1"] },
+        { name: "R2", kind: "router", x: 234, y: 120, ifaceIps: { "g0/0": "172.16.2.2/30", "g0/1": "172.16.4.2/30", "g0/2": "10.0.0.1/24" }, routes: ["192.168.1.0/24 via 172.16.4.1"] },
+        { name: "Server", kind: "host", x: 296, y: 120, ip: "10.0.0.10/24", gateway: "10.0.0.1" },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["R1:g0/1", "FW-A:g0/0"], ["R1:g0/2", "FW-B:g0/0"], ["FW-A:g0/1", "R2:g0/0"], ["FW-B:g0/1", "R2:g0/1"], ["R2:g0/2", "Server:eth0"]],
+    },
+    checks: [{ from: "PC1", to: "Server", expect: "ok" }, { from: "Server", to: "PC1", expect: "fail" }],
+    hints: [
+      "Trace both directions separately. Which firewall sees the request, and which one sees the reply?",
+      "A stateful firewall only lets a reply in if it watched the request go out. R1 sends via FW-A; check the route R2 uses to come back.",
+      "R2 returns traffic via FW-B (172.16.4.1). Point its 192.168.1.0/24 route at FW-A instead: 172.16.2.1. Keep the inspection.",
+    ],
+    lesson: "Stateful firewalls keep a session table. FW-A recorded the request, but the reply went to FW-B, which had never heard of it and dropped it silently. Keep both directions on the same firewall (symmetric routing), or cluster the firewalls so they share session state. Turning inspection off would 'fix' the ping by letting anyone outside connect in.",
+    fix: (s) => edit(s, "R2", { routes: ["192.168.1.0/24 via 172.16.2.1"] }),
+  },
 ];
 
 export const challengeById = (id: string): Challenge | undefined => CHALLENGES.find((c) => c.id === id);

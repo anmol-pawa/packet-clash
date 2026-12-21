@@ -24,6 +24,8 @@ export interface Iface {
   nat?: "inside" | "outside";
   /** Router: `ip helper-address`, the DHCP server DHCP broadcasts on this interface are relayed to (8.1c-b). */
   helper?: number;
+  /** Router: stateful inspection. Only packets belonging to a session that left through here may come back in. */
+  inspect?: boolean;
 }
 
 /** A DHCP address pool (8.1c-b). `network` is the subnet; excluded addresses are never leased. */
@@ -75,6 +77,8 @@ export interface Device {
   nat?: NatConfig;
   /** Router or host: DHCP server state (8.1c-b). */
   dhcpServer?: DhcpServer;
+  /** Router: sessions opened out of an inspected interface, as "src>dst>id". */
+  sessions?: Set<string>;
   /** Router or host: DNS server state (8.1c-b). */
   dnsServer?: DnsServer;
   /** Host: configured DNS resolver address. */

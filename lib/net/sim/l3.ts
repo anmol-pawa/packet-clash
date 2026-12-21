@@ -3,7 +3,7 @@ import { formatIp, maskOf, parseIp } from "../ipv4";
 import { route, selectRoute, type Route } from "../iproute";
 import { BROADCAST_MAC, run, type Frame, type Hop, type Icmp, type IpHandler, type TraceEvent } from "./l2";
 import { device, iface, sameSubnet, type Device, type Network } from "./model";
-import { checkAcl, describeVerdict, natInbound, natOutbound } from "./services";
+import { checkAcl, describeVerdict, inSession, natInbound, natOutbound, openSession } from "./services";
 
 export const DEFAULT_TTL = 64;
 export const DEFAULT_MTU = 1500;
@@ -97,6 +97,11 @@ function makeHandler(ctx: Ctx): IpHandler {
     if (d.kind === "router") {
       const inAcl = checkAcl(d, nic.aclIn, p.src, p.dst);
       if (!inAcl.permitted) return refuse(`${describeVerdict(inAcl)} (in on ${nicName})`);
+      // A stateful firewall drops silently, so the sender just times out.
+      if (nic.inspect && !inSession(d, p)) {
+        trace.push({ t: "drop", device: d.name, iface: nicName, reason: `no session for this packet (stateful inspection on ${nicName})` });
+        return;
+      }
       if (nic.nat === "outside") {
         const t = natInbound(d, p.dst, (p.icmp as { id?: number }).id);
         if (t) {
@@ -145,6 +150,7 @@ function makeHandler(ctx: Ctx): IpHandler {
     }
     const outAcl = checkAcl(d, egress.aclOut, out.src, out.dst);
     if (!outAcl.permitted) return refuse(`${describeVerdict(outAcl)} (out on ${hop.iface})`);
+    if (egress.inspect && out.icmp.type === "echo-request") openSession(d, out.src, out.dst, out.icmp.id);
     const outMtu = egress.mtu ?? DEFAULT_MTU;
     if ((out.size ?? DEFAULT_SIZE) > outMtu) {
       if (out.df) {

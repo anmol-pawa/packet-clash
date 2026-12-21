@@ -160,3 +160,48 @@ describe("MTU, DF and path MTU discovery (8.3d)", () => {
     expect(buildNetwork(s).problems[0]).toMatch(/bad MTU/);
   });
 });
+
+describe("native VLAN, DHCP relay and asymmetric firewall challenges (8.3e)", () => {
+  const byId = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+  const patch = (c: (typeof CHALLENGES)[number], name: string, p: object) => ({ ...c.spec, devices: c.spec.devices.map((d) => (d.name === name ? { ...d, ...p } : d)) });
+
+  it("ships all twelve challenges", () => {
+    expect(CHALLENGES).toHaveLength(12);
+  });
+
+  it("native VLAN mismatch leaks VLAN 10 into VLAN 1; any matching native VLAN fixes it", () => {
+    const c = byId("native-vlan");
+    expect(gradeChallenge(c.spec, c).results.map((r) => r.passed)).toEqual([false, false, false]);
+    const both99 = { ...c.spec, devices: c.spec.devices.map((d) => (d.kind === "switch" ? { ...d, ports: d.ports!.map((l) => l.replace(/trunk.*/, "trunk native 99")) } : d)) };
+    expect(buildNetwork(both99).problems).toEqual([]);
+    expect(gradeChallenge(both99, c).solved).toBe(true);
+    expect(buildNetwork(patch(c, "SW1", { ports: ["fa0/8 trunk native 5000"] })).problems).toHaveLength(1);
+    expect(buildNetwork(patch(c, "SW1", { ports: ["fa0/8 trunk nonsense"] })).problems).toHaveLength(1);
+  });
+
+  it("without a relay the clients get no address; with it they lease from the pool picked by giaddr", () => {
+    const c = byId("dhcp-relay");
+    expect(pingFrom(c.spec, "PC1", "DHCP").error).toContain("no DHCP offer");
+    const { net } = buildNetwork(c.fix(c.spec));
+    expect(["PC1", "PC2"].map((n) => net.devices.get(n)!.ifaces[0].ip! & 255)).toEqual([2, 3]); // .1 is the gateway, then lowest free
+    // The relay must be on the client-facing interface and point at the server.
+    expect(gradeChallenge(patch(c, "R1", { services: ["helper g0/1 10.0.0.5"] }), c).solved).toBe(false);
+    expect(gradeChallenge(patch(c, "R1", { services: ["helper g0/0 10.0.0.9"] }), c).solved).toBe(false);
+    expect(buildNetwork(patch(c, "R1", { services: ["helper g0/0 nowhere"] })).problems).toHaveLength(1);
+    expect(buildNetwork(patch(c, "DHCP", { dhcpPools: ["OFFICE 192.168.1.0/24"] })).problems).toHaveLength(1);
+  });
+
+  it("stateful firewalls drop a reply that returns on the other path", () => {
+    const c = byId("asymmetric-firewall");
+    const r = pingFrom(c.spec, "PC1", "Server").result!;
+    expect(r.outcome.kind).toBe("timeout");
+    expect(r.trace.some((e) => e.t === "drop" && e.device === "FW-B" && e.reason.includes("no session"))).toBe(true);
+    // Moving the forward path onto FW-B is just as symmetric.
+    expect(gradeChallenge(patch(c, "R1", { routes: ["10.0.0.0/24 via 172.16.3.2"] }), c).solved).toBe(true);
+  });
+
+  it("removing inspection is not a fix: the server could then start a connection", () => {
+    const c = byId("asymmetric-firewall");
+    expect(gradeChallenge(patch(c, "FW-B", { services: [] }), c).results.map((r) => r.passed)).toEqual([true, false]);
+  });
+});
