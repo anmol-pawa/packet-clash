@@ -1060,3 +1060,13 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, tests, `build:pages` (197 files precached; advisory stop first, retry passed). Playwright desktop and iPhone 14: challenges 10-12 checked broken then solved through the UI, no console errors, no horizontal overflow; screenshots reviewed.
 - Known gaps: inspection models ICMP echo only (no TCP state or timeouts); no spanning tree in the simulator. `npm audit` reports critical advisories for `next` up to 16.4.4 (server features; the site is a static export): bump `next` in a small separate change.
 - Next: 8.4a IOS-style CLI parser, modes and core `show` commands.
+
+## 2026-12-23: 8.4a IOS-style CLI parser, modes and core `show` commands
+- Main was green locally, lock taken and released.
+- **Added** `lib/net/cli/`: `parser.ts` (command tree, unique-prefix abbreviations, ambiguous / incomplete / invalid-with-`^` errors, `?` help for partial words and next arguments), `session.ts` (user, privileged, config and config-if modes, `interface` in short forms, `do show ...`; `execute` returns a new session) and `show.ts` (`show ip route`, `show ip interface brief`, `show vlan brief` on switches, `show running-config`), all generated from simulator state.
+- **Fixed** in the simulator: a static route or host gateway whose next hop is not on a usable connected subnet is no longer selected, so a less specific route can take over (as on a real router).
+- **Tests**: 22 new in `tests/cli.test.ts`, 996 total.
+- Verified: lint, typecheck, 996 tests, `build:pages` (179 files precached; every `out/_next` asset is in `sw.js`). No UI yet, so no screenshots.
+- Known gaps: output formats are a simplified subset of IOS (no subnet grouping headers in `show ip route`, no SVIs); static next hops are not resolved recursively; stateful inspection shows as a `!` comment in the running config; `exit` in privileged mode returns to user mode.
+- Open: Dependabot PR #1 (9 dependency updates, CI green) is left for the owner.
+- Next: 8.4b configuration commands (interface/IP, static routes, VLANs and trunks, ACLs, NAT, OSPF basics), probably split in two.

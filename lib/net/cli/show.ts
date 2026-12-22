@@ -1,0 +1,157 @@
+// The core `show` commands (8.4a), generated from live simulator state. Pure.
+import { formatAclLine, formatAddr, type AclEntry } from "../acl";
+import { formatIp, maskOf } from "../ipv4";
+import { routesOf } from "../sim/l3";
+import { peer, iface, type Device, type Iface, type Network } from "../sim/model";
+
+/** `fa0/1` -> `FastEthernet0/1`, `g0/0` -> `GigabitEthernet0/0`. */
+export const longName = (name: string): string => name.replace(/^fa/, "FastEthernet").replace(/^g(?=\d)/, "GigabitEthernet");
+/** `fa0/1` -> `Fa0/1`. */
+const shortName = (name: string): string => name.replace(/^fa/, "Fa").replace(/^g(?=\d)/, "Gi");
+
+export interface LinkState { status: "up" | "down" | "administratively down"; protocol: "up" | "down" }
+
+/** Line and protocol state: shut ports are administratively down; no cable, or a shut far end, is down/down. */
+export function linkState(net: Network, d: Device, n: Iface): LinkState {
+  if (!n.up) return { status: "administratively down", protocol: "down" };
+  const far = peer(net, { device: d.name, iface: n.name });
+  return far && iface(net, far).up ? { status: "up", protocol: "up" } : { status: "down", protocol: "down" };
+}
+
+export function showIpInterfaceBrief(net: Network, d: Device): string[] {
+  const row = (a: string, b: string, c: string, e: string, f: string, g: string) => `${a.padEnd(23)}${b.padEnd(16)}${c.padEnd(4)}${e.padEnd(7)}${f.padEnd(22)}${g}`;
+  return [
+    row("Interface", "IP-Address", "OK?", "Method", "Status", "Protocol"),
+    ...d.ifaces.map((n) => {
+      const s = linkState(net, d, n);
+      return row(longName(n.name), n.ip === undefined ? "unassigned" : formatIp(n.ip), "YES", n.ip === undefined ? "unset" : "manual", s.status, s.protocol);
+    }),
+  ];
+}
+
+export function showIpRoute(net: Network, d: Device): string[] {
+  const up = (n: Iface) => linkState(net, d, n).protocol === "up";
+  const all = routesOf(d, up);
+  const connected = all.filter((r) => r.source === "connected");
+  const key = (r: { prefix: { network: number; prefix: number } }) => `${r.prefix.network}/${r.prefix.prefix}`;
+  const taken = new Set(connected.map(key));
+  const rows: { network: number; prefix: number; lines: string[] }[] = [];
+  const cidr = (network: number, prefix: number) => `${formatIp(network)}/${prefix}`;
+  for (const n of d.ifaces) {
+    if (n.ip === undefined || n.prefix === undefined || !up(n)) continue;
+    const network = (n.ip & maskOf(n.prefix)) >>> 0;
+    rows.push({ network, prefix: n.prefix, lines: [`C        ${cidr(network, n.prefix)} is directly connected, ${longName(n.name)}`] });
+    rows.push({ network: n.ip, prefix: 32, lines: [`L        ${cidr(n.ip, 32)} is directly connected, ${longName(n.name)}`] });
+  }
+  // A connected route (distance 0) beats a static one for the same prefix; equal statics share one entry.
+  const statics = new Map<string, typeof all>();
+  for (const r of all) if (r.source === "static" && !taken.has(key(r))) statics.set(key(r), [...(statics.get(key(r)) ?? []), r]);
+  let lastResort: string | undefined;
+  for (const [, group] of statics) {
+    const { network, prefix } = group[0].prefix;
+    const head = `${prefix === 0 ? "S*" : "S "}       ${cidr(network, prefix)} `;
+    if (prefix === 0) lastResort = group[0].nextHop;
+    rows.push({ network, prefix, lines: group.map((r, i) => `${i ? " ".repeat(head.length) : head}[${r.ad}/${r.metric}] via ${r.nextHop}`) });
+  }
+  rows.sort((a, b) => a.network - b.network || a.prefix - b.prefix);
+  return [
+    "Codes: L - local, C - connected, S - static, * - candidate default",
+    "",
+    lastResort ? `Gateway of last resort is ${lastResort} to network 0.0.0.0` : "Gateway of last resort is not set",
+    "",
+    ...rows.flatMap((r) => r.lines),
+  ];
+}
+
+export function showVlanBrief(d: Device): string[] {
+  const ports = new Map<number, string[]>([[1, []]]);
+  // Trunk ports belong to no single VLAN, so IOS leaves them out of this table.
+  for (const n of d.ifaces) if (n.mode.kind === "access") ports.set(n.mode.vlan, [...(ports.get(n.mode.vlan) ?? []), shortName(n.name)]);
+  const row = (id: string, name: string, status: string, list: string) => `${id.padEnd(5)}${name.padEnd(33)}${status.padEnd(10)}${list}`.trimEnd();
+  const out = [row("VLAN", "Name", "Status", "Ports"), `---- ${"-".repeat(32)} --------- ${"-".repeat(31)}`];
+  for (const [id, list] of [...ports].sort(([a], [b]) => a - b)) {
+    const name = id === 1 ? "default" : `VLAN${String(id).padStart(4, "0")}`;
+    const chunks = list.length ? Array.from({ length: Math.ceil(list.length / 4) }, (_, i) => list.slice(i * 4, i * 4 + 4).join(", ")) : [""];
+    chunks.forEach((c, i) => out.push(i ? " ".repeat(48) + c : row(String(id), name, "active", c)));
+  }
+  for (const [id, name] of [[1002, "fddi-default"], [1003, "token-ring-default"], [1004, "fddinet-default"], [1005, "trnet-default"]] as const) out.push(row(String(id), name, "act/unsup", ""));
+  return out;
+}
+
+const dotted = (prefix: number): string => formatIp(maskOf(prefix));
+
+function aclConfig(name: string, entries: readonly AclEntry[]): string[] {
+  const standard = entries.every((e) => e.standard);
+  // An extended list cannot hold a source-only line, so spell it out as `ip <source> any`.
+  const line = (e: AclEntry) => (!standard && e.standard ? `${e.action} ip ${formatAddr(e.src)} any` : formatAclLine(e));
+  return [`ip access-list ${standard ? "standard" : "extended"} ${name}`, ...entries.map((e) => ` ${line(e)}`), "!"];
+}
+
+function ifaceConfig(d: Device, n: Iface): string[] {
+  const out = [`interface ${longName(n.name)}`];
+  if (d.kind === "switch") {
+    const m = n.mode;
+    if (m.kind === "trunk") {
+      if (m.native !== 1) out.push(` switchport trunk native vlan ${m.native}`);
+      if (m.allowed !== "all") out.push(` switchport trunk allowed vlan ${m.allowed.join(",")}`);
+      out.push(" switchport mode trunk");
+    } else {
+      if (m.vlan !== 1) out.push(` switchport access vlan ${m.vlan}`);
+      out.push(" switchport mode access");
+    }
+  } else {
+    out.push(n.ip === undefined || n.prefix === undefined ? " no ip address" : ` ip address ${formatIp(n.ip)} ${dotted(n.prefix)}`);
+    if (n.mtu !== undefined && n.mtu !== 1500) out.push(` ip mtu ${n.mtu}`);
+    if (n.helper !== undefined) out.push(` ip helper-address ${formatIp(n.helper)}`);
+    if (n.aclIn) out.push(` ip access-group ${n.aclIn} in`);
+    if (n.aclOut) out.push(` ip access-group ${n.aclOut} out`);
+    if (n.nat) out.push(` ip nat ${n.nat}`);
+    if (n.inspect) out.push(" ! stateful inspection: only replies to sessions opened out of here get in");
+  }
+  if (!n.up) out.push(" shutdown");
+  return [...out, "!"];
+}
+
+function dhcpConfig(d: Device): string[] {
+  const out: string[] = [];
+  const pools = d.dhcpServer?.pools ?? [];
+  for (const p of pools) for (const x of p.exclude) out.push(`ip dhcp excluded-address ${formatIp(x.from)}${x.to === x.from ? "" : ` ${formatIp(x.to)}`}`);
+  if (out.length) out.push("!");
+  for (const p of pools) {
+    out.push(`ip dhcp pool ${p.name}`, ` network ${formatIp(p.network)} ${dotted(p.prefix)}`);
+    if (p.gateway !== undefined) out.push(` default-router ${formatIp(p.gateway)}`);
+    if (p.dns !== undefined) out.push(` dns-server ${formatIp(p.dns)}`);
+    const s = p.leaseSeconds;
+    if (s !== 86400) out.push(` lease ${Math.floor(s / 86400)} ${Math.floor((s % 86400) / 3600)} ${Math.floor((s % 3600) / 60)}`);
+    out.push("!");
+  }
+  return out;
+}
+
+export function showRunningConfig(d: Device): string[] {
+  const servers = new Set([d.dns, d.dnsServer?.forwarder].filter((x): x is number => x !== undefined));
+  const dns = [
+    ...(d.dnsServer?.records.size ? ["ip dns server", ...[...d.dnsServer.records].map(([host, ip]) => `ip host ${host} ${formatIp(ip)}`)] : []),
+    ...[...servers].map((ip) => `ip name-server ${formatIp(ip)}`),
+  ];
+  const nat: string[] = [];
+  if (d.nat?.overload !== undefined) nat.push(`ip nat inside source list NAT-INSIDE interface ${longName(d.nat.overload)} overload`);
+  for (const s of d.nat?.statics ?? []) nat.push(`ip nat inside source static ${formatIp(s.inside)} ${formatIp(s.global)}`);
+  const routes = (d.statics ?? []).map((r) => `ip route ${formatIp(r.prefix.network)} ${dotted(r.prefix.prefix)} ${r.nextHop}`);
+  const acls = [...(d.acls ?? [])].flatMap(([name, entries]) => aclConfig(name, entries));
+  if (d.nat?.overload !== undefined) acls.push("ip access-list standard NAT-INSIDE", " permit any", "!");
+  const block = (lines: string[]) => (lines.length ? [...lines, "!"] : []);
+  const body = [
+    "!",
+    `hostname ${d.name}`,
+    "!",
+    ...dhcpConfig(d),
+    ...block(dns),
+    ...d.ifaces.flatMap((n) => ifaceConfig(d, n)),
+    ...block(nat),
+    ...block(routes),
+    ...acls,
+    "end",
+  ];
+  return ["Building configuration...", "", "Current configuration:", ...body];
+}
