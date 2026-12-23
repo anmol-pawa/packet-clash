@@ -1,10 +1,12 @@
 // The IOS-style CLI emulator (8.4a): modes, prompts and command dispatch over a simulated router or switch.
-// Pure apart from the Network it is given: `execute` returns the next session instead of mutating this one.
-import { help, parse, tokenize, type ArgSpec, type CommandNode, type Parsed } from "./parser";
-import { longName, showIpInterfaceBrief, showIpRoute, showRunningConfig, showVlanBrief } from "./show";
+// Pure: `execute` returns the next session (with its own copy of the network when configuring).
+import { help, parse, tokenize, type Parsed } from "./parser";
+import { showIpInterfaceBrief, showIpRoute, showRunningConfig, showVlanBrief } from "./show";
 import { device, type Device, type Network } from "../sim/model";
+import type { Ctx, Node } from "./types";
+import { globalConfig, ifaceConfigTree, vlanConfigTree, ifaceArg } from "./config";
 
-export type Mode = "user" | "priv" | "config" | "config-if";
+export type Mode = "user" | "priv" | "config" | "config-if" | "config-vlan";
 
 export interface Session {
   net: Network;
@@ -12,6 +14,8 @@ export interface Session {
   mode: Mode;
   /** The interface being configured in `config-if`. */
   iface?: string;
+  /** The VLAN being configured in `config-vlan`. */
+  vlan?: number;
 }
 
 export function openSession(net: Network, name: string): Session {
@@ -20,40 +24,14 @@ export function openSession(net: Network, name: string): Session {
 }
 
 export function prompt(s: Session): string {
-  const suffix = { user: ">", priv: "#", config: "(config)#", "config-if": "(config-if)#" }[s.mode];
+  const suffix = { user: ">", priv: "#", config: "(config)#", "config-if": "(config-if)#", "config-vlan": "(config-vlan)#" }[s.mode];
   return `${s.device}${suffix}`;
 }
-
-/** Command handlers change `next`, the session that `execute` will return. */
-interface Ctx { next: Session; dev: Device }
-type Node = CommandNode<Ctx>;
 
 const goto = (mode: Mode, ...out: string[]) => (c: Ctx): string[] => {
   c.next = { net: c.next.net, device: c.next.device, mode };
   return out;
 };
-
-/** An interface name, typed in one word or two: `g0/0`, `gi 0/0`, `FastEthernet0/1`. */
-function ifaceArg(dev: Device): ArgSpec {
-  return {
-    label: "IFACE",
-    help: `Interface, for example ${longName(dev.ifaces[0].name)}`,
-    read: (tokens) => {
-      for (const used of [1, 2]) {
-        if (tokens.length < used) break;
-        const m = /^([a-z]+)(\d+\/\d+)$/i.exec(tokens.slice(0, used).join(""));
-        if (!m) continue;
-        const [, type, num] = m;
-        const hit = dev.ifaces.find((n) => {
-          const full = longName(n.name).toLowerCase();
-          return full.startsWith(type.toLowerCase()) && full.replace(/^[a-z]+/, "") === num;
-        });
-        if (hit) return { value: hit.name, used };
-      }
-      return null;
-    },
-  };
-}
 
 function showNode(dev: Device, privileged: boolean): Node {
   const ip: Node = { word: "ip", help: "IP information", children: [
@@ -70,7 +48,7 @@ function interfaceNode(dev: Device): Node {
   return { word: "interface", help: "Configure an interface", children: [{
     arg: ifaceArg(dev),
     help: "",
-    run: (c, [name]) => { c.next = { ...c.next, mode: "config-if", iface: name }; return []; },
+    run: (c, [name]) => { c.next = { net: c.next.net, device: c.next.device, mode: "config-if", iface: name }; return []; },
   }] };
 }
 
@@ -96,9 +74,11 @@ export function commandTree(s: Session): Node[] {
         showNode(dev, true),
       ];
     case "config":
-      return [doNode, end, leave("priv"), interfaceNode(dev)];
+      return [doNode, end, leave("priv"), interfaceNode(dev), ...globalConfig(dev)];
     case "config-if":
-      return [doNode, end, leave("config"), interfaceNode(dev)];
+      return [doNode, end, leave("config"), interfaceNode(dev), ...ifaceConfigTree(dev)];
+    case "config-vlan":
+      return [doNode, end, leave("config"), ...vlanConfigTree()];
   }
 }
 
@@ -130,9 +110,18 @@ export function execute(s: Session, line: string): Result {
     const h = help(tree, body.trimEnd().slice(0, -1));
     return { session: s, output: "lines" in h ? h.lines : errorLines(h.error, line, offset) };
   }
-  const p = parse(tree, body);
+  let p = parse(tree, body);
+  let from = s;
+  // As on IOS, a global command typed in a sub-mode runs and drops back to global configuration.
+  if (p.kind === "invalid" && body === line && (s.mode === "config-if" || s.mode === "config-vlan")) {
+    const global: Session = { net: s.net, device: s.device, mode: "config" };
+    const q = parse(commandTree(global), line);
+    if (q.kind === "run") { p = q; from = global; }
+  }
   if (p.kind !== "run") return { session: s, output: errorLines(p, line, offset) };
-  const ctx: Ctx = { next: s, dev: device(s.net, s.device) };
+  // Configuration commands edit a copy, so the session passed in stays as it was.
+  const net = s.mode.startsWith("config") ? structuredClone(s.net) : s.net;
+  const ctx: Ctx = { next: { ...from, net }, dev: device(net, s.device) };
   const output = p.run(ctx, p.args);
   return { session: ctx.next, output };
 }

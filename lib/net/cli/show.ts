@@ -2,7 +2,7 @@
 import { formatAclLine, formatAddr, type AclEntry } from "../acl";
 import { formatIp, maskOf } from "../ipv4";
 import { routesOf } from "../sim/l3";
-import { peer, iface, type Device, type Iface, type Network } from "../sim/model";
+import { peer, iface, type Device, type Iface, type Network, type Switchport } from "../sim/model";
 
 /** `fa0/1` -> `FastEthernet0/1`, `g0/0` -> `GigabitEthernet0/0`. */
 export const longName = (name: string): string => name.replace(/^fa/, "FastEthernet").replace(/^g(?=\d)/, "GigabitEthernet");
@@ -45,7 +45,13 @@ export function showIpRoute(net: Network, d: Device): string[] {
   }
   // A connected route (distance 0) beats a static one for the same prefix; equal statics share one entry.
   const statics = new Map<string, typeof all>();
-  for (const r of all) if (r.source === "static" && !taken.has(key(r))) statics.set(key(r), [...(statics.get(key(r)) ?? []), r]);
+  for (const r of all) {
+    if (r.source !== "static" || taken.has(key(r))) continue;
+    // Only the lowest administrative distance is installed; a floating static waits in the wings.
+    const group = statics.get(key(r));
+    if (!group || r.ad < group[0].ad) statics.set(key(r), [r]);
+    else if (r.ad === group[0].ad) group.push(r);
+  }
   let lastResort: string | undefined;
   for (const [, group] of statics) {
     const { network, prefix } = group[0].prefix;
@@ -66,16 +72,35 @@ export function showIpRoute(net: Network, d: Device): string[] {
 export function showVlanBrief(d: Device): string[] {
   const ports = new Map<number, string[]>([[1, []]]);
   // Trunk ports belong to no single VLAN, so IOS leaves them out of this table.
+  for (const id of d.vlans?.keys() ?? []) ports.set(id, ports.get(id) ?? []);
   for (const n of d.ifaces) if (n.mode.kind === "access") ports.set(n.mode.vlan, [...(ports.get(n.mode.vlan) ?? []), shortName(n.name)]);
   const row = (id: string, name: string, status: string, list: string) => `${id.padEnd(5)}${name.padEnd(33)}${status.padEnd(10)}${list}`.trimEnd();
   const out = [row("VLAN", "Name", "Status", "Ports"), `---- ${"-".repeat(32)} --------- ${"-".repeat(31)}`];
   for (const [id, list] of [...ports].sort(([a], [b]) => a - b)) {
-    const name = id === 1 ? "default" : `VLAN${String(id).padStart(4, "0")}`;
+    const name = id === 1 ? "default" : d.vlans?.get(id) ?? `VLAN${String(id).padStart(4, "0")}`;
     const chunks = list.length ? Array.from({ length: Math.ceil(list.length / 4) }, (_, i) => list.slice(i * 4, i * 4 + 4).join(", ")) : [""];
     chunks.forEach((c, i) => out.push(i ? " ".repeat(48) + c : row(String(id), name, "active", c)));
   }
   for (const [id, name] of [[1002, "fddi-default"], [1003, "token-ring-default"], [1004, "fddinet-default"], [1005, "trnet-default"]] as const) out.push(row(String(id), name, "act/unsup", ""));
   return out;
+}
+
+/** A switch port's settings, derived from its mode until the CLI has stored its own. */
+export function switchportOf(n: Iface): Switchport {
+  if (n.switchport) return n.switchport;
+  return n.mode.kind === "access" ? { access: n.mode.vlan, native: 1, allowed: "all" } : { access: 1, native: n.mode.native, allowed: n.mode.allowed };
+}
+
+/** `[10, 11, 12, 20]` -> `10-12,20`; an empty list is `none`. */
+export function formatVlanList(vlans: readonly number[]): string {
+  const sorted = [...new Set(vlans)].sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const v of sorted) {
+    const last = runs.at(-1);
+    if (last && v === last[1] + 1) last[1] = v;
+    else runs.push([v, v]);
+  }
+  return runs.map(([a, b]) => (a === b ? `${a}` : `${a}${b === a + 1 ? "," : "-"}${b}`)).join(",") || "none";
 }
 
 const dotted = (prefix: number): string => formatIp(maskOf(prefix));
@@ -90,15 +115,11 @@ function aclConfig(name: string, entries: readonly AclEntry[]): string[] {
 function ifaceConfig(d: Device, n: Iface): string[] {
   const out = [`interface ${longName(n.name)}`];
   if (d.kind === "switch") {
-    const m = n.mode;
-    if (m.kind === "trunk") {
-      if (m.native !== 1) out.push(` switchport trunk native vlan ${m.native}`);
-      if (m.allowed !== "all") out.push(` switchport trunk allowed vlan ${m.allowed.join(",")}`);
-      out.push(" switchport mode trunk");
-    } else {
-      if (m.vlan !== 1) out.push(` switchport access vlan ${m.vlan}`);
-      out.push(" switchport mode access");
-    }
+    const p = switchportOf(n);
+    if (p.access !== 1) out.push(` switchport access vlan ${p.access}`);
+    if (p.native !== 1) out.push(` switchport trunk native vlan ${p.native}`);
+    if (p.allowed !== "all") out.push(` switchport trunk allowed vlan ${formatVlanList(p.allowed)}`);
+    out.push(` switchport mode ${n.mode.kind}`);
   } else {
     out.push(n.ip === undefined || n.prefix === undefined ? " no ip address" : ` ip address ${formatIp(n.ip)} ${dotted(n.prefix)}`);
     if (n.mtu !== undefined && n.mtu !== 1500) out.push(` ip mtu ${n.mtu}`);
@@ -137,7 +158,8 @@ export function showRunningConfig(d: Device): string[] {
   const nat: string[] = [];
   if (d.nat?.overload !== undefined) nat.push(`ip nat inside source list NAT-INSIDE interface ${longName(d.nat.overload)} overload`);
   for (const s of d.nat?.statics ?? []) nat.push(`ip nat inside source static ${formatIp(s.inside)} ${formatIp(s.global)}`);
-  const routes = (d.statics ?? []).map((r) => `ip route ${formatIp(r.prefix.network)} ${dotted(r.prefix.prefix)} ${r.nextHop}`);
+  const routes = (d.statics ?? []).map((r) => `ip route ${formatIp(r.prefix.network)} ${dotted(r.prefix.prefix)} ${r.nextHop}${r.ad === 1 ? "" : ` ${r.ad}`}`);
+  const vlans = [...(d.vlans ?? [])].filter(([id]) => id !== 1).sort(([a], [b]) => a - b).flatMap(([id, name]) => [`vlan ${id}`, ...(name ? [` name ${name}`] : []), "!"]);
   const acls = [...(d.acls ?? [])].flatMap(([name, entries]) => aclConfig(name, entries));
   if (d.nat?.overload !== undefined) acls.push("ip access-list standard NAT-INSIDE", " permit any", "!");
   const block = (lines: string[]) => (lines.length ? [...lines, "!"] : []);
@@ -147,6 +169,7 @@ export function showRunningConfig(d: Device): string[] {
     "!",
     ...dhcpConfig(d),
     ...block(dns),
+    ...vlans,
     ...d.ifaces.flatMap((n) => ifaceConfig(d, n)),
     ...block(nat),
     ...block(routes),

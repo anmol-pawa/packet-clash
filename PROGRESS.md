@@ -1070,3 +1070,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Known gaps: output formats are a simplified subset of IOS (no subnet grouping headers in `show ip route`, no SVIs); static next hops are not resolved recursively; stateful inspection shows as a `!` comment in the running config; `exit` in privileged mode returns to user mode.
 - Open: Dependabot PR #1 (9 dependency updates, CI green) is left for the owner.
 - Next: 8.4b configuration commands (interface/IP, static routes, VLANs and trunks, ACLs, NAT, OSPF basics), probably split in two.
+
+## 2026-12-24: 8.4b-1 CLI configuration: addresses, static routes, VLANs and trunks
+- Main was green locally, lock taken. Actions quota note no longer applies by date (the run is after 2026-11-01).
+- Split 8.4b into three sub-boxes (interface/IP/routes/VLANs; ACLs and NAT; OSPF, which needs new simulator work).
+- **Added** `lib/net/cli/config.ts` and `args.ts`: `ip address` (refuses bad masks, network/broadcast, multicast and overlapping subnets), `shutdown`, `ip helper-address`, `ip route` with distance (floating statics), `vlan` / `name`, `switchport mode|access vlan|trunk native vlan|trunk allowed vlan [add|remove|all|none]`, and the `no` forms. Global commands typed in a sub-mode drop back to global config. Configuring works on a copy of the network and flushes ARP, MAC tables and firewall sessions.
+- **Fixed** `show ip route` listing a floating static beside the primary route.
+- **Tests**: 17 new in `tests/cliConfig.test.ts`, graded by simulated pings and `show` output; 1013 total.
+- Verified: lint, typecheck, 1013 tests, `build:pages`. No UI yet, so no screenshots.
+- Next: 8.4b-2 ACLs and NAT.

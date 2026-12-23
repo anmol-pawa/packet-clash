@@ -6,6 +6,8 @@ import type { AclEntry } from "../acl";
 
 export type PortMode = { kind: "access"; vlan: number } | { kind: "trunk"; native: number; allowed: readonly number[] | "all" };
 
+export interface Switchport { access: number; native: number; allowed: readonly number[] | "all" }
+
 export interface Iface {
   name: string;
   mac: string;
@@ -17,6 +19,8 @@ export interface Iface {
   prefix?: number;
   /** Layer 2 behaviour (switch ports). */
   mode: PortMode;
+  /** Switch port settings as typed at the CLI: each survives while the other port mode is active. */
+  switchport?: Switchport;
   /** Router: ACL names applied to this interface per direction (8.1c). */
   aclIn?: string;
   aclOut?: string;
@@ -69,6 +73,8 @@ export interface Device {
   arp: Map<number, string>;
   /** Router: static routes (connected routes come from the interfaces). */
   statics?: Route[];
+  /** Switch: VLANs known by number, with their names (undefined = default name). */
+  vlans?: Map<number, string | undefined>;
   /** Switch: MAC table keyed `${vlan}/${mac}` -> port name. */
   macTable: Map<string, string>;
   /** Router: named access lists (8.1c). */
