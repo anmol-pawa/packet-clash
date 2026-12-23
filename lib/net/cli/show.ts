@@ -2,6 +2,7 @@
 import { formatAclLine, formatAddr, type AclEntry } from "../acl";
 import { formatIp, maskOf } from "../ipv4";
 import { routesOf } from "../sim/l3";
+import { natTranslations } from "../sim/services";
 import { peer, iface, type Device, type Iface, type Network, type Switchport } from "../sim/model";
 
 /** `fa0/1` -> `FastEthernet0/1`, `g0/0` -> `GigabitEthernet0/0`. */
@@ -105,11 +106,43 @@ export function formatVlanList(vlans: readonly number[]): string {
 
 const dotted = (prefix: number): string => formatIp(maskOf(prefix));
 
-function aclConfig(name: string, entries: readonly AclEntry[]): string[] {
-  const standard = entries.every((e) => e.standard);
-  // An extended list cannot hold a source-only line, so spell it out as `ip <source> any`.
-  const line = (e: AclEntry) => (!standard && e.standard ? `${e.action} ip ${formatAddr(e.src)} any` : formatAclLine(e));
-  return [`ip access-list ${standard ? "standard" : "extended"} ${name}`, ...entries.map((e) => ` ${line(e)}`), "!"];
+export const isNumberedAcl = (name: string): boolean => /^\d+$/.test(name);
+
+export function aclKind(d: Device, name: string): "standard" | "extended" {
+  return d.aclKinds?.get(name) ?? (d.acls?.get(name)?.every((e) => e.standard) ? "standard" : "extended");
+}
+
+/** An extended list cannot hold a source-only line, so spell it out as `ip <source> any`. */
+const aclText = (kind: "standard" | "extended", e: AclEntry): string =>
+  kind === "extended" && e.standard ? `${e.action} ip ${formatAddr(e.src)} any` : formatAclLine(e);
+
+function aclConfig(d: Device, name: string, entries: readonly AclEntry[]): string[] {
+  const kind = aclKind(d, name);
+  if (isNumberedAcl(name)) return [...entries.map((e) => `access-list ${name} ${aclText(kind, e)}`), "!"];
+  return [`ip access-list ${kind} ${name}`, ...entries.map((e) => ` ${aclText(kind, e)}`), "!"];
+}
+
+export function showAccessLists(d: Device): string[] {
+  return [...(d.acls ?? [])].flatMap(([name, entries]) => {
+    const kind = aclKind(d, name);
+    const line = (e: AclEntry, i: number) => {
+      let text = aclText(kind, e);
+      // IOS writes a standard list's entries as `permit <address>, wildcard bits <wildcard>`.
+      if (kind === "standard") {
+        const { addr, wildcard } = e.src;
+        text = `${e.action} ${wildcard === 0xffffffff ? "any" : wildcard === 0 ? formatIp(addr) : `${formatIp(addr)}, wildcard bits ${formatIp(wildcard)}`}`;
+      }
+      return `    ${e.seq ?? (i + 1) * 10} ${text}`;
+    };
+    return [`${kind === "standard" ? "Standard" : "Extended"} IP access list ${name}`, ...entries.map(line)];
+  });
+}
+
+export function showIpNatTranslations(d: Device): string[] {
+  const rows = natTranslations(d).map((l) => l.split(" "));
+  if (!rows.length) return [];
+  const format = (cells: string[]) => `${cells[0].padEnd(5)}${[1, 2, 3, 4].map((i) => (cells[i] ?? "---").padEnd(22)).join("")}`.trimEnd();
+  return [["Pro", "Inside global", "Inside local", "Outside local", "Outside global"], ...rows].map(format);
 }
 
 function ifaceConfig(d: Device, n: Iface): string[] {
@@ -156,12 +189,14 @@ export function showRunningConfig(d: Device): string[] {
     ...[...servers].map((ip) => `ip name-server ${formatIp(ip)}`),
   ];
   const nat: string[] = [];
-  if (d.nat?.overload !== undefined) nat.push(`ip nat inside source list NAT-INSIDE interface ${longName(d.nat.overload)} overload`);
+  const natList = d.nat?.overloadAcl ?? "NAT-INSIDE";
+  if (d.nat?.overload !== undefined) nat.push(`ip nat inside source list ${natList} interface ${longName(d.nat.overload)} overload`);
   for (const s of d.nat?.statics ?? []) nat.push(`ip nat inside source static ${formatIp(s.inside)} ${formatIp(s.global)}`);
   const routes = (d.statics ?? []).map((r) => `ip route ${formatIp(r.prefix.network)} ${dotted(r.prefix.prefix)} ${r.nextHop}${r.ad === 1 ? "" : ` ${r.ad}`}`);
   const vlans = [...(d.vlans ?? [])].filter(([id]) => id !== 1).sort(([a], [b]) => a - b).flatMap(([id, name]) => [`vlan ${id}`, ...(name ? [` name ${name}`] : []), "!"]);
-  const acls = [...(d.acls ?? [])].flatMap(([name, entries]) => aclConfig(name, entries));
-  if (d.nat?.overload !== undefined) acls.push("ip access-list standard NAT-INSIDE", " permit any", "!");
+  const acls = [...(d.acls ?? [])].flatMap(([name, entries]) => aclConfig(d, name, entries));
+  // A drawn topology's PAT has no list of its own: show the permit-any it behaves like.
+  if (d.nat?.overload !== undefined && d.nat.overloadAcl === undefined) acls.push("ip access-list standard NAT-INSIDE", " permit any", "!");
   const block = (lines: string[]) => (lines.length ? [...lines, "!"] : []);
   const body = [
     "!",

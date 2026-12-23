@@ -1,34 +1,12 @@
-// Configuration commands (8.4b-1): interfaces and addresses, static routes, VLANs and trunks. Pure apart
+// Configuration commands (8.4b): interfaces and addresses, static routes, VLANs and trunks. Pure apart
 // from the session copy of the network that `execute` hands the handlers.
 import { route } from "../iproute";
 import { formatIp, maskOf, parseIp, usableHosts } from "../ipv4";
 import type { Device, Iface, Network, Switchport } from "../sim/model";
 import { ipArg, numArg, parseVlanList, vlanListArg, wordArg } from "./args";
-import type { ArgSpec } from "./parser";
+import { globalSecurity, ifaceSecurity } from "./security";
 import { longName, switchportOf } from "./show";
 import type { Ctx, Node } from "./types";
-
-/** An interface name, typed in one word or two: `g0/0`, `gi 0/0`, `FastEthernet0/1`. */
-export function ifaceArg(dev: Device): ArgSpec {
-  return {
-    label: "IFACE",
-    help: `Interface, for example ${longName(dev.ifaces[0].name)}`,
-    read: (tokens) => {
-      for (const used of [1, 2]) {
-        if (tokens.length < used) break;
-        const m = /^([a-z]+)(\d+\/\d+)$/i.exec(tokens.slice(0, used).join(""));
-        if (!m) continue;
-        const [, type, num] = m;
-        const hit = dev.ifaces.find((n) => {
-          const full = longName(n.name).toLowerCase();
-          return full.startsWith(type.toLowerCase()) && full.replace(/^[a-z]+/, "") === num;
-        });
-        if (hit) return { value: hit.name, used };
-      }
-      return null;
-    },
-  };
-}
 
 /** Learned state (ARP, MAC tables, firewall sessions) ages out whenever the configuration changes. */
 export function flushLearned(net: Network): void {
@@ -36,13 +14,14 @@ export function flushLearned(net: Network): void {
     d.arp.clear();
     d.macTable.clear();
     d.sessions?.clear();
+    if (d.nat) d.nat.table = [];
   }
 }
 
 const current = (c: Ctx): Iface => c.dev.ifaces.find((n) => n.name === c.next.iface)!;
 
 /** A handler that changes configuration: run `edit`, which returns any message, then forget learned state. */
-const change = (edit: (c: Ctx, args: readonly string[]) => string[] | void) => (c: Ctx, args: readonly string[]): string[] => {
+export const change = (edit: (c: Ctx, args: readonly string[]) => string[] | void) => (c: Ctx, args: readonly string[]): string[] => {
   const out = edit(c, args) ?? [];
   flushLearned(c.next.net);
   return out;
@@ -180,12 +159,15 @@ export function ifaceConfigTree(dev: Device): Node[] {
   const no: Node[] = [{ word: "shutdown", help: "Bring the interface up", run: shut(true) }];
   const out: Node[] = [{ word: "shutdown", help: "Shut the interface down", run: shut(false) }];
   if (dev.kind === "router") {
+    const security = ifaceSecurity();
     out.push({ word: "ip", help: "Interface IP settings", children: [
+      ...security.set,
       { word: "address", help: "Set the IP address", children: [ipArg("IP address", { children: [ipArg("IP subnet mask", { run: change(setAddress) })] })] },
       { word: "helper-address", help: "Relay DHCP broadcasts to a server", children: [ipArg("Server address", { run: change((c, [a]) => { current(c).helper = parseIp(a); }) })] },
     ] });
     const clearIp = change((c) => { const n = current(c); n.ip = undefined; n.prefix = undefined; });
     no.push({ word: "ip", help: "Interface IP settings", children: [
+      ...security.unset,
       { word: "address", help: "Remove the IP address", run: clearIp },
       { word: "helper-address", help: "Stop relaying DHCP", run: change((c) => { current(c).helper = undefined; }) },
     ] });
@@ -200,9 +182,14 @@ export function ifaceConfigTree(dev: Device): Node[] {
 /** Commands of global configuration mode, apart from the ones every config mode has. */
 export function globalConfig(dev: Device): Node[] {
   if (dev.kind === "router") {
+    const security = globalSecurity(dev);
     return [
-      { word: "ip", help: "Global IP settings", children: [{ word: "route", help: "Add a static route", children: routeArgs(change(addStatic), false) }] },
-      { word: "no", help: "Negate a command", children: [{ word: "ip", help: "Global IP settings", children: [{ word: "route", help: "Remove a static route", children: routeArgs(change(removeStatic), true) }] }] },
+      { word: "ip", help: "Global IP settings", children: [{ word: "route", help: "Add a static route", children: routeArgs(change(addStatic), false) }, ...security.ip] },
+      { word: "no", help: "Negate a command", children: [
+        { word: "ip", help: "Global IP settings", children: [{ word: "route", help: "Remove a static route", children: routeArgs(change(removeStatic), true) }, ...security.noIp] },
+        ...security.no,
+      ] },
+      ...security.top,
     ];
   }
   return [{ word: "vlan", help: "Create or edit a VLAN", children: [numArg(1, 4094, "VLAN ID", { run: (c, [id]) => {

@@ -32,3 +32,8 @@ export function parseVlanList(t: string): number[] | null {
 }
 
 export const vlanListArg = (help: string, extra: Extra): Node => arg("WORD", help, (t) => parseVlanList(t) !== null, extra);
+
+/** Everything left on the line, when `ok` accepts it. */
+export function restArg(label: string, help: string, ok: (tokens: readonly string[]) => boolean, extra: Extra): Node {
+  return { help, arg: { label, help, read: (tokens) => (ok(tokens) ? { value: tokens.join(" "), used: tokens.length } : null) }, ...extra };
+}

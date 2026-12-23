@@ -27,6 +27,8 @@ export interface AclEntry {
   dstPort?: PortMatch;
   /** True for a standard ACL line, which looks at the source address only. */
   standard: boolean;
+  /** Sequence number inside a configured list; evaluation follows array order, which is kept sorted by it. */
+  seq?: number;
 }
 
 export interface AclPacket {

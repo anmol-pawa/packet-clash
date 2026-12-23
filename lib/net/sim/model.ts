@@ -56,6 +56,8 @@ export interface NatEntry { insideIp: number; insideId: number; globalIp: number
 export interface NatConfig {
   /** Interface whose address inside sources are overloaded onto (PAT), if any. */
   overload?: string;
+  /** Access list choosing which inside sources PAT translates; unset means all of them. */
+  overloadAcl?: string;
   /** Static one-to-one mappings, inside-local ip -> inside-global ip. */
   statics: { inside: number; global: number }[];
   table: NatEntry[];
@@ -79,6 +81,8 @@ export interface Device {
   macTable: Map<string, string>;
   /** Router: named access lists (8.1c). */
   acls?: Map<string, AclEntry[]>;
+  /** Router: whether each CLI-made list is standard or extended (an empty list has no lines to tell by). */
+  aclKinds?: Map<string, "standard" | "extended">;
   /** Router: NAT configuration and translation table (8.1c). */
   nat?: NatConfig;
   /** Router or host: DHCP server state (8.1c-b). */

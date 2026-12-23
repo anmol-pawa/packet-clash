@@ -1079,3 +1079,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - **Tests**: 17 new in `tests/cliConfig.test.ts`, graded by simulated pings and `show` output; 1013 total.
 - Verified: lint, typecheck, 1013 tests, `build:pages`. No UI yet, so no screenshots.
 - Next: 8.4b-2 ACLs and NAT.
+
+## 2026-12-24: 8.4b-2 CLI configuration: ACLs and NAT
+- **Added** `lib/net/cli/security.ts`: numbered and named ACLs (nacl modes, sequence numbers, `no <seq>`), `ip access-group`, `ip nat inside|outside`, static NAT, PAT with a source list, the `no` forms, `show access-lists` and `show ip nat translations`.
+- **Changed/fixed** in the simulator: an empty access list now filters nothing; PAT honours its source list; a router answers ARP for static NAT global addresses on the outside interface (without this, static NAT to an unused address timed out); ICMP translation rows had outside local and outside global swapped.
+- **Tests**: 12 new in `tests/cliSecurity.test.ts`; 1025 total.
+- Verified: lint, typecheck, 1025 tests, `build:pages` (179 files precached). No UI yet, so no screenshots. No Actions run or deploy was checked for this commit at the time of writing.
+- Known gaps: ICMP is still the only traffic simulated, so TCP/UDP ACL lines parse and display but match no packets; no `remark`, no dynamic NAT pools; command words inside an ACL line cannot be abbreviated.
+- Next: 8.4b-3 single-area OSPF, then 8.4c terminal UI on `/lab/cli`.

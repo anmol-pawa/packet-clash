@@ -104,11 +104,13 @@ function hostReceive(net: Network, d: Device, nicName: string, f: Frame, trace: 
     return;
   }
   if (p.kind === "arp-request") {
-    if (p.targetIp !== nic.ip) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "ARP for another IP" }); return; }
+    // An outside interface also answers for static NAT global addresses (the IOS ARP alias).
+    const alias = nic.nat === "outside" && d.nat?.statics.some((s) => s.global === p.targetIp);
+    if (p.targetIp !== nic.ip && !alias) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: "ARP for another IP" }); return; }
     d.arp.set(p.senderIp, f.src);
     trace.push({ t: "arp-learn", device: d.name, ip: formatIp(p.senderIp), mac: f.src });
-    const reply: Frame = { src: nic.mac, dst: f.src, payload: { kind: "arp-reply", senderIp: nic.ip, targetIp: p.senderIp } };
-    trace.push({ t: "send", device: d.name, iface: nicName, note: `ARP reply: ${formatIp(nic.ip)} is at ${nic.mac}` });
+    const reply: Frame = { src: nic.mac, dst: f.src, payload: { kind: "arp-reply", senderIp: p.targetIp, targetIp: p.senderIp } };
+    trace.push({ t: "send", device: d.name, iface: nicName, note: `ARP reply: ${formatIp(p.targetIp)} is at ${nic.mac}` });
     transmit(net, { device: d.name, iface: nicName }, reply, trace, queue);
   } else {
     const prev = d.arp.get(p.senderIp);

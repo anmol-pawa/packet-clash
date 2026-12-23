@@ -32,7 +32,8 @@ export interface AclDecision { permitted: boolean; acl?: string; verdict?: AclVe
 export function checkAcl(d: Device, aclName: string | undefined, src: number, dst: number): AclDecision {
   if (!aclName) return { permitted: true };
   const acl = d.acls?.get(aclName);
-  if (!acl) return { permitted: true };
+  // An access group naming a missing or empty list filters nothing.
+  if (!acl?.length) return { permitted: true };
   const verdict = evaluateAcl(acl, { protocol: "icmp", src, dst });
   return { permitted: verdict.action === "permit", acl: aclName, verdict };
 }
@@ -92,7 +93,7 @@ export function natTranslations(d: Device): string[] {
   const n = d.nat;
   if (!n) return [];
   const out = n.statics.map((s) => `--- ${formatIp(s.global)} ${formatIp(s.inside)}`);
-  for (const e of n.table) out.push(`icmp ${formatIp(e.globalIp)}:${e.globalId} ${formatIp(e.insideIp)}:${e.insideId} ${formatIp(e.outsideIp)}:${e.globalId} ${formatIp(e.outsideIp)}:${e.insideId}`);
+  for (const e of n.table) out.push(`icmp ${formatIp(e.globalIp)}:${e.globalId} ${formatIp(e.insideIp)}:${e.insideId} ${formatIp(e.outsideIp)}:${e.insideId} ${formatIp(e.outsideIp)}:${e.globalId}`);
   return out;
 }
 
@@ -103,6 +104,8 @@ export function natOutbound(d: Device, egress: string, src: number, dst: number,
   const st = n.statics.find((s) => s.inside === src);
   if (st) return { src: st.global, id };
   if (n.overload === undefined || n.overload !== egress) return null;
+  // With a source list, only what it permits is translated; a missing list permits nothing.
+  if (n.overloadAcl !== undefined && evaluateAcl(d.acls?.get(n.overloadAcl) ?? [], { protocol: "icmp", src, dst }).action !== "permit") return null;
   const globalIp = d.ifaces.find((i) => i.name === egress)?.ip;
   if (globalIp === undefined) return null;
   const existing = n.table.find((e) => e.insideIp === src && e.insideId === id && e.outsideIp === dst);

@@ -171,7 +171,7 @@ Do 6.2 and 6.3 first (they are above), then this section in order.
   - [x] 8.4a Parser and modes (user/privileged/config/interface), abbreviations, `?` help, and the core `show` commands (`show ip route`, `show ip interface brief`, `show vlan brief`, `show running-config`), unit-tested per command against the simulator state.
   - [ ] 8.4b Configuration commands:
     - [x] 8.4b-1 Interface and IP (`ip address`, `shutdown`, `ip helper-address`), static and floating static routes, VLANs and trunks, with `no` forms.
-    - [ ] 8.4b-2 ACLs (numbered and named), NAT (static and PAT with a source list), `show access-lists`, `show ip nat translations`.
+    - [x] 8.4b-2 ACLs (numbered and named), NAT (static and PAT with a source list), `show access-lists`, `show ip nat translations`.
     - [ ] 8.4b-3 Single-area OSPF: neighbour and route computation in the simulator, `router ospf` / `network` / `passive-interface`, `show ip ospf neighbor`, `O` routes.
   - [ ] 8.4c Terminal UI on `/lab/cli` (mobile keyboard friendly, history, tab completion).
 - [ ] 8.5 CLI lab scenarios (10, batches of 3-4): build the network from a brief, graded by end-state checks and `show` output, with a 3-rung hint ladder each.

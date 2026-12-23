@@ -1,12 +1,14 @@
 // The IOS-style CLI emulator (8.4a): modes, prompts and command dispatch over a simulated router or switch.
 // Pure: `execute` returns the next session (with its own copy of the network when configuring).
 import { help, parse, tokenize, type Parsed } from "./parser";
-import { showIpInterfaceBrief, showIpRoute, showRunningConfig, showVlanBrief } from "./show";
+import { showIpInterfaceBrief, showAccessLists, showIpNatTranslations, showIpRoute, showRunningConfig, showVlanBrief } from "./show";
 import { device, type Device, type Network } from "../sim/model";
 import type { Ctx, Node } from "./types";
-import { globalConfig, ifaceConfigTree, vlanConfigTree, ifaceArg } from "./config";
+import { globalConfig, ifaceConfigTree, vlanConfigTree } from "./config";
+import { ifaceArg } from "./iface";
+import { aclModeTree } from "./security";
 
-export type Mode = "user" | "priv" | "config" | "config-if" | "config-vlan";
+export type Mode = "user" | "priv" | "config" | "config-if" | "config-vlan" | "config-std-nacl" | "config-ext-nacl";
 
 export interface Session {
   net: Network;
@@ -16,6 +18,8 @@ export interface Session {
   iface?: string;
   /** The VLAN being configured in `config-vlan`. */
   vlan?: number;
+  /** The access list being edited in the two nacl modes. */
+  acl?: string;
 }
 
 export function openSession(net: Network, name: string): Session {
@@ -24,7 +28,7 @@ export function openSession(net: Network, name: string): Session {
 }
 
 export function prompt(s: Session): string {
-  const suffix = { user: ">", priv: "#", config: "(config)#", "config-if": "(config-if)#", "config-vlan": "(config-vlan)#" }[s.mode];
+  const suffix = { user: ">", priv: "#", config: "(config)#", "config-if": "(config-if)#", "config-vlan": "(config-vlan)#", "config-std-nacl": "(config-std-nacl)#", "config-ext-nacl": "(config-ext-nacl)#" }[s.mode];
   return `${s.device}${suffix}`;
 }
 
@@ -39,6 +43,11 @@ function showNode(dev: Device, privileged: boolean): Node {
     ...(dev.kind === "router" ? [{ word: "route", help: "Routing table", run: (c: Ctx) => showIpRoute(c.next.net, c.dev) }] : []),
   ] };
   const children: Node[] = [ip];
+  if (dev.kind === "router") {
+    const lists: Node = { word: "access-lists", help: "Access lists", run: (c) => showAccessLists(c.dev) };
+    ip.children!.push(lists, { word: "nat", help: "NAT information", children: [{ word: "translations", help: "Translation table", run: (c) => showIpNatTranslations(c.dev) }] });
+    children.push(lists);
+  }
   if (dev.kind === "switch") children.push({ word: "vlan", help: "VLAN information", children: [{ word: "brief", help: "VLANs and their access ports", run: (c) => showVlanBrief(c.dev) }] });
   if (privileged) children.push({ word: "running-config", help: "Current configuration", run: (c) => showRunningConfig(c.dev) });
   return { word: "show", help: "Show running system information", children };
@@ -79,6 +88,9 @@ export function commandTree(s: Session): Node[] {
       return [doNode, end, leave("config"), interfaceNode(dev), ...ifaceConfigTree(dev)];
     case "config-vlan":
       return [doNode, end, leave("config"), ...vlanConfigTree()];
+    case "config-std-nacl":
+    case "config-ext-nacl":
+      return [doNode, end, leave("config"), ...aclModeTree(s.mode === "config-std-nacl" ? "standard" : "extended")];
   }
 }
 
@@ -113,7 +125,7 @@ export function execute(s: Session, line: string): Result {
   let p = parse(tree, body);
   let from = s;
   // As on IOS, a global command typed in a sub-mode runs and drops back to global configuration.
-  if (p.kind === "invalid" && body === line && (s.mode === "config-if" || s.mode === "config-vlan")) {
+  if (p.kind === "invalid" && body === line && s.mode.startsWith("config-")) {
     const global: Session = { net: s.net, device: s.device, mode: "config" };
     const q = parse(commandTree(global), line);
     if (q.kind === "run") { p = q; from = global; }
