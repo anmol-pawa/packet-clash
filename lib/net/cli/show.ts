@@ -1,9 +1,10 @@
 // The core `show` commands (8.4a), generated from live simulator state. Pure.
 import { formatAclLine, formatAddr, type AclEntry } from "../acl";
-import { formatIp, maskOf } from "../ipv4";
+import { formatIp, maskOf, parseIp } from "../ipv4";
 import { routesOf } from "../sim/l3";
 import { natTranslations } from "../sim/services";
-import { peer, iface, type Device, type Iface, type Network, type Switchport } from "../sim/model";
+import { ospfNeighbors } from "../sim/ospf";
+import { peer, iface, sameSubnet, type Device, type Iface, type Network, type Switchport } from "../sim/model";
 
 /** `fa0/1` -> `FastEthernet0/1`, `g0/0` -> `GigabitEthernet0/0`. */
 export const longName = (name: string): string => name.replace(/^fa/, "FastEthernet").replace(/^g(?=\d)/, "GigabitEthernet");
@@ -44,29 +45,57 @@ export function showIpRoute(net: Network, d: Device): string[] {
     rows.push({ network, prefix: n.prefix, lines: [`C        ${cidr(network, n.prefix)} is directly connected, ${longName(n.name)}`] });
     rows.push({ network: n.ip, prefix: 32, lines: [`L        ${cidr(n.ip, 32)} is directly connected, ${longName(n.name)}`] });
   }
-  // A connected route (distance 0) beats a static one for the same prefix; equal statics share one entry.
-  const statics = new Map<string, typeof all>();
+  // A connected route (distance 0) beats anything else for the same prefix.
+  const learned = new Map<string, typeof all>();
   for (const r of all) {
-    if (r.source !== "static" || taken.has(key(r))) continue;
-    // Only the lowest administrative distance is installed; a floating static waits in the wings.
-    const group = statics.get(key(r));
-    if (!group || r.ad < group[0].ad) statics.set(key(r), [r]);
-    else if (r.ad === group[0].ad) group.push(r);
+    if (r.source === "connected" || taken.has(key(r))) continue;
+    // Only the lowest distance, then lowest metric, is installed; a floating static waits in the wings.
+    const group = learned.get(key(r));
+    const better = group ? r.ad - group[0].ad || r.metric - group[0].metric : -1;
+    if (better < 0) learned.set(key(r), [r]);
+    else if (better === 0) group!.push(r);
   }
   let lastResort: string | undefined;
-  for (const [, group] of statics) {
+  for (const [, group] of learned) {
     const { network, prefix } = group[0].prefix;
-    const head = `${prefix === 0 ? "S*" : "S "}       ${cidr(network, prefix)} `;
+    const code = group[0].source === "ospf" ? "O " : prefix === 0 ? "S*" : "S ";
+    const head = `${code}       ${cidr(network, prefix)} `;
     if (prefix === 0) lastResort = group[0].nextHop;
-    rows.push({ network, prefix, lines: group.map((r, i) => `${i ? " ".repeat(head.length) : head}[${r.ad}/${r.metric}] via ${r.nextHop}`) });
+    const out = (hop: string) => (group[0].source === "ospf" ? `, ${longName(d.ifaces.find((n) => n.ip !== undefined && n.prefix !== undefined && up(n) && sameSubnet(n.ip, parseIp(hop), n.prefix))!.name)}` : "");
+    rows.push({ network, prefix, lines: group.map((r, i) => `${i ? " ".repeat(head.length) : head}[${r.ad}/${r.metric}] via ${r.nextHop}${out(r.nextHop!)}`) });
   }
   rows.sort((a, b) => a.network - b.network || a.prefix - b.prefix);
   return [
-    "Codes: L - local, C - connected, S - static, * - candidate default",
+    "Codes: L - local, C - connected, S - static, O - OSPF, * - candidate default",
     "",
     lastResort ? `Gateway of last resort is ${lastResort} to network 0.0.0.0` : "Gateway of last resort is not set",
     "",
     ...rows.flatMap((r) => r.lines),
+  ];
+}
+
+/** The dead timer column of IOS is left out: the simulator has no clock. */
+export function showIpOspfNeighbor(net: Network, d: Device): string[] {
+  const rows = ospfNeighbors(net, d.name);
+  if (!rows.length) return [];
+  const row = (a: string, b: string, c: string, e: string, f: string) => `${a.padEnd(16)}${b.padEnd(6)}${c.padEnd(16)}${e.padEnd(16)}${f}`;
+  return [
+    row("Neighbor ID", "Pri", "State", "Address", "Interface"),
+    ...rows.map((n) => row(formatIp(n.routerId), String(n.priority), `${n.state}/${n.role}`, formatIp(n.address), longName(n.local))),
+  ];
+}
+
+function ospfConfig(d: Device): string[] {
+  const o = d.ospf;
+  if (!o) return [];
+  const passive = [...o.passiveExceptions].map((n) => ` ${o.passiveDefault ? "no " : ""}passive-interface ${longName(n)}`);
+  return [
+    `router ospf ${o.processId}`,
+    ...(o.routerId === undefined ? [] : [` router-id ${formatIp(o.routerId)}`]),
+    ...(o.passiveDefault ? [" passive-interface default"] : []),
+    ...passive,
+    ...o.networks.map((n) => ` network ${formatIp(n.address)} ${formatIp(n.wildcard)} area 0`),
+    "!",
   ];
 }
 
@@ -160,6 +189,7 @@ function ifaceConfig(d: Device, n: Iface): string[] {
     if (n.aclIn) out.push(` ip access-group ${n.aclIn} in`);
     if (n.aclOut) out.push(` ip access-group ${n.aclOut} out`);
     if (n.nat) out.push(` ip nat ${n.nat}`);
+    if (n.ospfCost !== undefined) out.push(` ip ospf cost ${n.ospfCost}`);
     if (n.inspect) out.push(" ! stateful inspection: only replies to sessions opened out of here get in");
   }
   if (!n.up) out.push(" shutdown");
@@ -206,6 +236,7 @@ export function showRunningConfig(d: Device): string[] {
     ...block(dns),
     ...vlans,
     ...d.ifaces.flatMap((n) => ifaceConfig(d, n)),
+    ...ospfConfig(d),
     ...block(nat),
     ...block(routes),
     ...acls,

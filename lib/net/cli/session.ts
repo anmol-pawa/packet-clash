@@ -1,14 +1,15 @@
 // The IOS-style CLI emulator (8.4a): modes, prompts and command dispatch over a simulated router or switch.
 // Pure: `execute` returns the next session (with its own copy of the network when configuring).
 import { help, parse, tokenize, type Parsed } from "./parser";
-import { showIpInterfaceBrief, showAccessLists, showIpNatTranslations, showIpRoute, showRunningConfig, showVlanBrief } from "./show";
+import { showIpInterfaceBrief, showAccessLists, showIpNatTranslations, showIpOspfNeighbor, showIpRoute, showRunningConfig, showVlanBrief } from "./show";
 import { device, type Device, type Network } from "../sim/model";
 import type { Ctx, Node } from "./types";
 import { globalConfig, ifaceConfigTree, vlanConfigTree } from "./config";
 import { ifaceArg } from "./iface";
+import { routerConfigTree } from "./routerConfig";
 import { aclModeTree } from "./security";
 
-export type Mode = "user" | "priv" | "config" | "config-if" | "config-vlan" | "config-std-nacl" | "config-ext-nacl";
+export type Mode = "user" | "priv" | "config" | "config-if" | "config-vlan" | "config-router" | "config-std-nacl" | "config-ext-nacl";
 
 export interface Session {
   net: Network;
@@ -28,7 +29,7 @@ export function openSession(net: Network, name: string): Session {
 }
 
 export function prompt(s: Session): string {
-  const suffix = { user: ">", priv: "#", config: "(config)#", "config-if": "(config-if)#", "config-vlan": "(config-vlan)#", "config-std-nacl": "(config-std-nacl)#", "config-ext-nacl": "(config-ext-nacl)#" }[s.mode];
+  const suffix = { user: ">", priv: "#", config: "(config)#", "config-if": "(config-if)#", "config-vlan": "(config-vlan)#", "config-router": "(config-router)#", "config-std-nacl": "(config-std-nacl)#", "config-ext-nacl": "(config-ext-nacl)#" }[s.mode];
   return `${s.device}${suffix}`;
 }
 
@@ -45,6 +46,7 @@ function showNode(dev: Device, privileged: boolean): Node {
   const children: Node[] = [ip];
   if (dev.kind === "router") {
     const lists: Node = { word: "access-lists", help: "Access lists", run: (c) => showAccessLists(c.dev) };
+    ip.children!.push({ word: "ospf", help: "OSPF information", children: [{ word: "neighbor", help: "Neighbour table", run: (c) => showIpOspfNeighbor(c.next.net, c.dev) }] });
     ip.children!.push(lists, { word: "nat", help: "NAT information", children: [{ word: "translations", help: "Translation table", run: (c) => showIpNatTranslations(c.dev) }] });
     children.push(lists);
   }
@@ -88,6 +90,8 @@ export function commandTree(s: Session): Node[] {
       return [doNode, end, leave("config"), interfaceNode(dev), ...ifaceConfigTree(dev)];
     case "config-vlan":
       return [doNode, end, leave("config"), ...vlanConfigTree()];
+    case "config-router":
+      return [doNode, end, leave("config"), ...routerConfigTree(dev)];
     case "config-std-nacl":
     case "config-ext-nacl":
       return [doNode, end, leave("config"), ...aclModeTree(s.mode === "config-std-nacl" ? "standard" : "extended")];

@@ -2,30 +2,15 @@
 // from the session copy of the network that `execute` hands the handlers.
 import { route } from "../iproute";
 import { formatIp, maskOf, parseIp, usableHosts } from "../ipv4";
-import type { Device, Iface, Network, Switchport } from "../sim/model";
+import type { Device, Iface, Switchport } from "../sim/model";
 import { ipArg, numArg, parseVlanList, vlanListArg, wordArg } from "./args";
+import { change } from "./change";
+import { noRouterNode, routerNode } from "./routerConfig";
 import { globalSecurity, ifaceSecurity } from "./security";
 import { longName, switchportOf } from "./show";
 import type { Ctx, Node } from "./types";
 
-/** Learned state (ARP, MAC tables, firewall sessions) ages out whenever the configuration changes. */
-export function flushLearned(net: Network): void {
-  for (const d of net.devices.values()) {
-    d.arp.clear();
-    d.macTable.clear();
-    d.sessions?.clear();
-    if (d.nat) d.nat.table = [];
-  }
-}
-
 const current = (c: Ctx): Iface => c.dev.ifaces.find((n) => n.name === c.next.iface)!;
-
-/** A handler that changes configuration: run `edit`, which returns any message, then forget learned state. */
-export const change = (edit: (c: Ctx, args: readonly string[]) => string[] | void) => (c: Ctx, args: readonly string[]): string[] => {
-  const out = edit(c, args) ?? [];
-  flushLearned(c.next.net);
-  return out;
-};
 
 /** A dotted mask as a prefix length, or null when its one bits are not contiguous. */
 function prefixOfMask(mask: string): number | null {
@@ -162,12 +147,14 @@ export function ifaceConfigTree(dev: Device): Node[] {
     const security = ifaceSecurity();
     out.push({ word: "ip", help: "Interface IP settings", children: [
       ...security.set,
+      { word: "ospf", help: "OSPF interface settings", children: [{ word: "cost", help: "Interface cost", children: [numArg(1, 65535, "Cost", { run: change((c, [n]) => { current(c).ospfCost = Number(n); }) })] }] },
       { word: "address", help: "Set the IP address", children: [ipArg("IP address", { children: [ipArg("IP subnet mask", { run: change(setAddress) })] })] },
       { word: "helper-address", help: "Relay DHCP broadcasts to a server", children: [ipArg("Server address", { run: change((c, [a]) => { current(c).helper = parseIp(a); }) })] },
     ] });
     const clearIp = change((c) => { const n = current(c); n.ip = undefined; n.prefix = undefined; });
     no.push({ word: "ip", help: "Interface IP settings", children: [
       ...security.unset,
+      { word: "ospf", help: "OSPF interface settings", children: [{ word: "cost", help: "Back to the bandwidth-derived cost", run: change((c) => { current(c).ospfCost = undefined; }) }] },
       { word: "address", help: "Remove the IP address", run: clearIp },
       { word: "helper-address", help: "Stop relaying DHCP", run: change((c) => { current(c).helper = undefined; }) },
     ] });
@@ -187,8 +174,10 @@ export function globalConfig(dev: Device): Node[] {
       { word: "ip", help: "Global IP settings", children: [{ word: "route", help: "Add a static route", children: routeArgs(change(addStatic), false) }, ...security.ip] },
       { word: "no", help: "Negate a command", children: [
         { word: "ip", help: "Global IP settings", children: [{ word: "route", help: "Remove a static route", children: routeArgs(change(removeStatic), true) }, ...security.noIp] },
+        noRouterNode(),
         ...security.no,
       ] },
+      routerNode(),
       ...security.top,
     ];
   }

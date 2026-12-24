@@ -4,7 +4,7 @@ import { aclKindOfNumber, parseAclLine, type AclAction, type AclEntry } from "..
 import { formatIp, parseIp } from "../ipv4";
 import type { Device, NatConfig } from "../sim/model";
 import { ipArg, numArg, restArg, wordArg } from "./args";
-import { change } from "./config";
+import { change } from "./change";
 import { ifaceArg } from "./iface";
 import { aclKind, isNumberedAcl } from "./show";
 import type { Ctx, Node } from "./types";

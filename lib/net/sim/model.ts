@@ -30,6 +30,8 @@ export interface Iface {
   helper?: number;
   /** Router: stateful inspection. Only packets belonging to a session that left through here may come back in. */
   inspect?: boolean;
+  /** Router: `ip ospf cost`, overriding the bandwidth-derived cost. */
+  ospfCost?: number;
 }
 
 /** A DHCP address pool (8.1c-b). `network` is the subnet; excluded addresses are never leased. */
@@ -63,6 +65,18 @@ export interface NatConfig {
   table: NatEntry[];
 }
 
+/** Single-area OSPF as configured under `router ospf` (8.4b-3). */
+export interface OspfConfig {
+  processId: number;
+  /** `router-id`; unset means the highest address on an up interface. */
+  routerId?: number;
+  /** `network <address> <wildcard> area 0` statements. */
+  networks: { address: number; wildcard: number }[];
+  passiveDefault: boolean;
+  /** Interfaces that are the opposite of the default (passive, or with `passiveDefault` not passive). */
+  passiveExceptions: Set<string>;
+}
+
 export type DeviceKind = "host" | "switch" | "router";
 
 export interface Device {
@@ -75,6 +89,9 @@ export interface Device {
   arp: Map<number, string>;
   /** Router: static routes (connected routes come from the interfaces). */
   statics?: Route[];
+  /** Router: OSPF configuration, and the routes `converge` last computed from it. */
+  ospf?: OspfConfig;
+  ospfRoutes?: Route[];
   /** Switch: VLANs known by number, with their names (undefined = default name). */
   vlans?: Map<number, string | undefined>;
   /** Switch: MAC table keyed `${vlan}/${mac}` -> port name. */

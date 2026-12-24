@@ -93,7 +93,7 @@ describe("? help", () => {
   it("lists the commands of the current mode and leaves the mode alone", () => {
     const r = run(priv("R1"), "conf t", "?");
     expect(r.session.mode).toBe("config");
-    expect(r.output.map((l) => l.trim().split(" ")[0])).toEqual(["access-list", "do", "end", "exit", "interface", "ip", "no"]);
+    expect(r.output.map((l) => l.trim().split(" ")[0])).toEqual(["access-list", "do", "end", "exit", "interface", "ip", "no", "router"]);
     expect(run(priv("R1"), "conf t", "do ?").output.join()).toMatch(/show/);
   });
 });

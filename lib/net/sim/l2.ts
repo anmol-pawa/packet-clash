@@ -66,14 +66,14 @@ export interface Hop { to: Endpoint; frame: Frame }
 export type IpHandler = (net: Network, d: Device, nicName: string, f: Frame, trace: TraceEvent[], queue: Hop[]) => void;
 
 /** Frame leaving `out` of a switch/host: tag according to the port mode. Returns null if the VLAN is not allowed. */
-function egress(mode: ReturnType<typeof iface>["mode"], vlan: number, f: Frame): Frame | null {
+export function egress(mode: ReturnType<typeof iface>["mode"], vlan: number, f: Frame): Frame | null {
   if (mode.kind === "access") return mode.vlan === vlan ? { ...f, tag: undefined } : null;
   if (!portCarries(mode, vlan)) return null;
   return { ...f, tag: vlan === mode.native ? undefined : vlan };
 }
 
 /** The VLAN a frame belongs to when it arrives on `mode`, or null if it must be dropped. */
-function ingressVlan(mode: ReturnType<typeof iface>["mode"], f: Frame): number | null {
+export function ingressVlan(mode: ReturnType<typeof iface>["mode"], f: Frame): number | null {
   if (mode.kind === "access") return f.tag === undefined ? mode.vlan : null;
   const v = f.tag ?? mode.native;
   return portCarries(mode, v) ? v : null;

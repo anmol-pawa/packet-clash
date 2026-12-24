@@ -1087,3 +1087,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1025 tests, `build:pages` (179 files precached). No UI yet, so no screenshots. No Actions run or deploy was checked for this commit at the time of writing.
 - Known gaps: ICMP is still the only traffic simulated, so TCP/UDP ACL lines parse and display but match no packets; no `remark`, no dynamic NAT pools; command words inside an ACL line cannot be abbreviated.
 - Next: 8.4b-3 single-area OSPF, then 8.4c terminal UI on `/lab/cli`.
+
+## 2026-12-25: 8.4b-3 single-area OSPF (closes 8.4b)
+- Main was green on CI and Pages at 36e8c89; lock taken.
+- **Added** `lib/net/sim/ospf.ts`: neighbours across switches, VLANs and trunks (same subnet and mask, hellos both ways, distinct router IDs), DR/BDR with DROTHER pairs at 2WAY, MTU mismatch stuck in EXSTART/EXCHANGE (RFC 2328 10.6), SPF over outgoing interface costs with up to 4 equal-cost next hops, AD 110.
+- **Added** to the CLI: `router ospf`, `router-id`, `network ... area 0`, `passive-interface` (and `default`), the `no` forms, `ip ospf cost`, `show ip ospf neighbor`, `O` routes and the running-config block. `change`/`flushLearned` moved to `lib/net/cli/change.ts`, which also reconverges OSPF.
+- **Tests**: 14 new in `tests/cliOspf.test.ts`, graded by simulated pings, traceroute and `show` output; the global-config `?` test now lists `router`. 1039 total.
+- Verified: lint, typecheck, 1039 tests, `build:pages` (179 files precached). No UI yet, so no screenshots.
+- Known gaps: no hello/dead timers or Dead Time column; DR election is computed fresh (real DRs are not preempted); a router-id change applies at once (IOS needs `clear ip ospf process`); area 0 only; one process; no reference-bandwidth, `ip ospf priority` or default-information originate; ACLs and stateful inspection do not block OSPF packets.
+- Next: 8.4c terminal UI on `/lab/cli`.

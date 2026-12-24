@@ -1,6 +1,6 @@
 // Layer 3 engine (8.1b): routing tables, longest-prefix forwarding, TTL, ICMP echo/unreachable/time-exceeded, traceroute.
 import { formatIp, maskOf, parseIp } from "../ipv4";
-import { route, selectRoute, type Route } from "../iproute";
+import { ROUTE_CODE, route, selectRoute, type Route } from "../iproute";
 import { BROADCAST_MAC, run, type Frame, type Hop, type Icmp, type IpHandler, type TraceEvent } from "./l2";
 import { device, iface, sameSubnet, type Device, type Iface, type Network } from "./model";
 import { checkAcl, describeVerdict, inSession, natInbound, natOutbound, openSession } from "./services";
@@ -11,21 +11,21 @@ export const DEFAULT_MTU = 1500;
 export const DEFAULT_SIZE = 84;
 
 /**
- * Connected + static routes, plus a default route via the gateway for hosts. A static route (or gateway) is
- * only installed while its next hop sits on a usable connected subnet, so a less specific route can take over.
+ * Connected, static and OSPF routes, plus a default route via the gateway for hosts. A learned or static route
+ * (or gateway) is only installed while its next hop sits on a usable connected subnet, so a less specific route can take over.
  */
 export function routesOf(d: Device, usable: (n: Iface) => boolean = (n) => n.up): Route[] {
   const live = d.ifaces.filter((n): n is Iface & { ip: number; prefix: number } => n.ip !== undefined && n.prefix !== undefined && usable(n));
   const out: Route[] = live.map((n) => route(`${formatIp((n.ip & maskOf(n.prefix)) >>> 0)}/${n.prefix}`, "connected", 0));
   const reachable = (hop: number) => live.some((n) => sameSubnet(n.ip, hop, n.prefix));
-  out.push(...(d.statics ?? []).filter((r) => reachable(parseIp(r.nextHop!))));
+  out.push(...[...(d.statics ?? []), ...(d.ospfRoutes ?? [])].filter((r) => reachable(parseIp(r.nextHop!))));
   if (d.kind === "host" && d.gateway !== undefined && reachable(d.gateway)) out.push(route("0.0.0.0/0", "static", 0, { nextHop: formatIp(d.gateway) }));
   return out;
 }
 
 /** `show ip route` style lines for a device. */
 export function routeTable(d: Device): string[] {
-  return routesOf(d).map((r) => `${r.source === "connected" ? "C" : "S"}  ${formatIp(r.prefix.network)}/${r.prefix.prefix}${r.nextHop ? ` via ${r.nextHop}` : " is directly connected"}`);
+  return routesOf(d).map((r) => `${ROUTE_CODE[r.source]}  ${formatIp(r.prefix.network)}/${r.prefix.prefix}${r.nextHop ? ` via ${r.nextHop}` : " is directly connected"}`);
 }
 
 const ownsIp = (d: Device, ip: number): boolean => d.ifaces.some((n) => n.ip === ip);
