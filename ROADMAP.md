@@ -167,13 +167,13 @@ Do 6.2 and 6.3 first (they are above), then this section in order.
 - [x] 8.2 Topology canvas (`/lab/sim`): place devices, drag cables, set IPs and gateways, press Ping to watch the packet travel (ARP first, then ICMP) with the trace listed beside it. Touch-friendly, screenshot-verified on iPhone 14.
   - Done in one run: `lib/net/sim/topology.ts` (spec, cabling, build, trace path) plus `components/lab/TopologyCanvas.tsx` at `/lab/sim`.
 - [x] 8.3 Fix-the-network challenges, 12 in total at `/lab/fix`: wrong mask, wrong gateway, missing return route, ACL wrong flow, VLAN mismatch, missing NAT, wrong DNS server, duplicate IP, MTU black hole, native VLAN mismatch, DHCP relay missing, asymmetric routing through stateful firewalls. Graded by running the simulator: every required ping/lookup succeeds and every forbidden one fails.
-- [ ] 8.4 IOS-style CLI emulator:
+- [x] 8.4 IOS-style CLI emulator:
   - [x] 8.4a Parser and modes (user/privileged/config/interface), abbreviations, `?` help, and the core `show` commands (`show ip route`, `show ip interface brief`, `show vlan brief`, `show running-config`), unit-tested per command against the simulator state.
   - [x] 8.4b Configuration commands:
     - [x] 8.4b-1 Interface and IP (`ip address`, `shutdown`, `ip helper-address`), static and floating static routes, VLANs and trunks, with `no` forms.
     - [x] 8.4b-2 ACLs (numbered and named), NAT (static and PAT with a source list), `show access-lists`, `show ip nat translations`.
     - [x] 8.4b-3 Single-area OSPF: neighbour and route computation in the simulator, `router ospf` / `network` / `passive-interface`, `show ip ospf neighbor`, `O` routes.
-  - [ ] 8.4c Terminal UI on `/lab/cli` (mobile keyboard friendly, history, tab completion).
+  - [x] 8.4c Terminal UI on `/lab/cli` (mobile keyboard friendly, history, tab completion).
 - [ ] 8.5 CLI lab scenarios (10, batches of 3-4): build the network from a brief, graded by end-state checks and `show` output, with a 3-rung hint ladder each.
 - [ ] 8.6 Packet builder and decoder: assemble an IPv4 header byte by byte, compute the header checksum, build a TCP segment with the pseudo-header checksum, decode a hex dump. Tasks are generated and checked by `lib/net`; links from the captures page.
 - [ ] 8.7 Socket-programming code reading: port the `bugspot` and `fill` question kinds from Kernel Clash (copy and adapt, never import) and add 10 networking snippets: echo server with partial reads/writes, missing `SO_REUSEADDR`, ignoring `EINTR`, accept loop bugs, HTTP framing (Content-Length vs chunked), retry without backoff, rate-limiter race, half-close handling.

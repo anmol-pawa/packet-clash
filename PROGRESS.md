@@ -1096,3 +1096,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1039 tests, `build:pages` (179 files precached). No UI yet, so no screenshots.
 - Known gaps: no hello/dead timers or Dead Time column; DR election is computed fresh (real DRs are not preempted); a router-id change applies at once (IOS needs `clear ip ospf process`); area 0 only; one process; no reference-bandwidth, `ip ospf priority` or default-information originate; ACLs and stateful inspection do not block OSPF packets.
 - Next: 8.4c terminal UI on `/lab/cli`.
+
+## 2026-12-25: 8.4c CLI terminal on `/lab/cli` (closes 8.4)
+- **Added** `/lab/cli` (linked from `/lab`): a two-router sandbox with blank routers and switches, one console per device, TAB / `?` / history / ENTER keys for phones (Tab and arrow keys on a keyboard), a PC-to-PC ping test and reset.
+- **Added** `lib/net/cli/{terminal,ping,sandbox}.ts`, keyword completion in the parser, and `ping A.B.C.D` (also `do ping`) on routers.
+- **Tests**: 6 new in `tests/cliTerminal.test.ts`; 1045 total.
+- Verified: lint, typecheck, 1045 tests, `build:pages` (186 files precached). Playwright on the static export at 1280×800 and iPhone 14: configured OSPF on both routers through the UI, pinged both ways, used TAB, `?` and history; no console errors, no horizontal page overflow; screenshots reviewed.
+- Known gaps: on a phone, long `show` lines scroll sideways inside the terminal; the lab is not saved across reloads; Tab does not complete interface names.
+- Next: 8.5 CLI lab scenarios (first batch of 3-4).

@@ -1,11 +1,13 @@
 // The IOS-style CLI emulator (8.4a): modes, prompts and command dispatch over a simulated router or switch.
 // Pure: `execute` returns the next session (with its own copy of the network when configuring).
-import { help, parse, tokenize, type Parsed } from "./parser";
+import { complete, help, parse, tokenize, type Completion, type Parsed } from "./parser";
 import { showIpInterfaceBrief, showAccessLists, showIpNatTranslations, showIpOspfNeighbor, showIpRoute, showRunningConfig, showVlanBrief } from "./show";
 import { device, type Device, type Network } from "../sim/model";
 import type { Ctx, Node } from "./types";
 import { globalConfig, ifaceConfigTree, vlanConfigTree } from "./config";
 import { ifaceArg } from "./iface";
+import { ipArg } from "./args";
+import { cliPing } from "./ping";
 import { routerConfigTree } from "./routerConfig";
 import { aclModeTree } from "./security";
 
@@ -55,6 +57,8 @@ function showNode(dev: Device, privileged: boolean): Node {
   return { word: "show", help: "Show running system information", children };
 }
 
+const pingNode = (): Node => ({ word: "ping", help: "Send echo messages", children: [ipArg("Target address", { run: (c, [ip]) => cliPing(c.next.net, c.dev.name, ip) })] });
+
 function interfaceNode(dev: Device): Node {
   return { word: "interface", help: "Configure an interface", children: [{
     arg: ifaceArg(dev),
@@ -74,6 +78,7 @@ export function commandTree(s: Session): Node[] {
       return [
         { word: "enable", help: "Enter privileged mode", run: goto("priv") },
         { word: "exit", help: "End the session", run: () => ["This is the simulator console, so the session stays open."] },
+        ...(dev.kind === "router" ? [pingNode()] : []),
         showNode(dev, false),
       ];
     case "priv":
@@ -82,6 +87,7 @@ export function commandTree(s: Session): Node[] {
         { word: "disable", help: "Return to user mode", run: goto("user") },
         { word: "enable", help: "Stay in privileged mode", run: () => [] },
         leave("user"),
+        ...(dev.kind === "router" ? [pingNode()] : []),
         showNode(dev, true),
       ];
     case "config":
@@ -109,19 +115,27 @@ function errorLines(p: Parsed<Ctx>, line: string, offset: number): string[] {
   }
 }
 
-/** Run one typed line. A trailing `?` asks for help and leaves the session unchanged. */
-export function execute(s: Session, line: string): Result {
-  let tree = commandTree(s);
-  let body = line;
-  // Where `body` starts on screen (after the prompt), so the ^ marker lands under the bad word.
-  let offset = prompt(s).length;
+/** The tree and text a line is read with: inside config modes, `do` runs a privileged `show` or `ping`. */
+function scope(s: Session, line: string): { tree: Node[]; body: string; cut: number } {
   const [first, second] = tokenize(line);
   if (s.mode.startsWith("config") && first?.text.toLowerCase() === "do" && (second || /^\s*do\s/i.test(line))) {
     const cut = first.col + first.text.length + 1;
-    body = line.slice(cut);
-    offset += cut;
-    tree = commandTree({ ...s, mode: "priv" }).filter((n) => n.word === "show");
+    return { tree: commandTree({ ...s, mode: "priv" }).filter((n) => n.word === "show" || n.word === "ping"), body: line.slice(cut), cut };
   }
+  return { tree: commandTree(s), body: line, cut: 0 };
+}
+
+export function completeLine(s: Session, line: string): Completion {
+  const { tree, body, cut } = scope(s, line);
+  const c = complete(tree, body);
+  return { line: line.slice(0, cut) + c.line, options: c.options };
+}
+
+/** Run one typed line. A trailing `?` asks for help and leaves the session unchanged. */
+export function execute(s: Session, line: string): Result {
+  const { tree, body, cut } = scope(s, line);
+  // Where `body` starts on screen (after the prompt), so the ^ marker lands under the bad word.
+  const offset = prompt(s).length + cut;
   if (body.trimEnd().endsWith("?")) {
     const h = help(tree, body.trimEnd().slice(0, -1));
     return { session: s, output: "lines" in h ? h.lines : errorLines(h.error, line, offset) };

@@ -88,3 +88,32 @@ export function help<C>(root: readonly CommandNode<C>[], line: string): { lines:
   const width = Math.max(0, ...rows.map(([n]) => n.length));
   return { lines: rows.map(([n, h]) => `  ${n.padEnd(width)}  ${h}`.trimEnd()) };
 }
+
+export interface Completion {
+  /** The line with the last word completed as far as it is unambiguous. */
+  line: string;
+  /** The keywords still possible, when there is more than one. */
+  options: string[];
+}
+
+/** Tab completion of the keyword being typed. Arguments and lines ending in a space are left alone. */
+export function complete<C>(root: readonly CommandNode<C>[], line: string): Completion {
+  const tokens = tokenize(line);
+  if (!tokens.length || /\s$/.test(line)) return { line, options: [] };
+  const partial = tokens.pop()!;
+  let nodes = root;
+  for (let i = 0; i < tokens.length; ) {
+    const s = step(nodes, tokens, i);
+    if ("error" in s) return { line, options: [] };
+    i += s.used;
+    nodes = s.node.children ?? [];
+  }
+  const typed = partial.text.toLowerCase();
+  const words = nodes.flatMap((n) => (n.word?.startsWith(typed) ? [n.word] : [])).sort();
+  if (!words.length) return { line, options: [] };
+  const head = line.slice(0, partial.col);
+  if (words.length === 1) return { line: `${head}${words[0]} `, options: [] };
+  let common = words[0];
+  while (!words.every((w) => w.startsWith(common))) common = common.slice(0, -1);
+  return { line: head + common, options: words };
+}
