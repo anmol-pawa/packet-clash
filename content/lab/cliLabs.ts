@@ -1,0 +1,186 @@
+// CLI lab scenarios, first batch (8.5a). Briefs and hints are original wording.
+import type { CliLab, LabCheck } from "@/lib/net/cli/labs";
+
+const reaches = (from: string, name: string, to: string): LabCheck => ({ kind: "ping", from, to, expect: "ok", label: `${from} can ping ${name}` });
+const blocked = (from: string, name: string, to: string): LabCheck => ({ kind: "ping", from, to, expect: "fail", label: `${from} cannot ping ${name}` });
+
+const vlanSwitch = (name: string, hosts: [string, string]): [string, string[]] => [name, [
+  "enable", "configure terminal",
+  "vlan 10", "name SALES", "vlan 20", "name ENG", "exit",
+  `interface ${hosts[0]}`, "switchport access vlan 10",
+  `interface ${hosts[1]}`, "switchport access vlan 20",
+  "interface fa0/8", "switchport mode trunk", "switchport trunk native vlan 99", "switchport trunk allowed vlan 10,20",
+]];
+
+const vlanChecks = (sw: string): LabCheck[] => [
+  { kind: "show", device: sw, command: "show vlan brief", line: "^10\\s+SALES\\s+active\\s.*Fa0/1\\b", label: `${sw}: VLAN 10 is named SALES and holds fa0/1` },
+  { kind: "show", device: sw, command: "show vlan brief", line: "^20\\s+ENG\\s+active\\s.*Fa0/2\\b", label: `${sw}: VLAN 20 is named ENG and holds fa0/2` },
+  ...([
+    ["switchport mode trunk", "is a trunk"],
+    ["switchport trunk native vlan 99", "uses native VLAN 99"],
+    ["switchport trunk allowed vlan 10,20", "allows only VLANs 10 and 20"],
+  ] as const).map(([line, what]): LabCheck => ({ kind: "show", device: sw, command: "show running-config", section: "interface FastEthernet0/8", line: `^ ${line}$`, label: `${sw}: fa0/8 ${what}` })),
+];
+
+const ospfRouter = (name: string, id: string, networks: string[], passive: boolean): [string, string[]] => [name, [
+  "enable", "configure terminal", "router ospf 1", `router-id ${id}`,
+  ...networks.map((n) => `network ${n} area 0`),
+  ...(passive ? ["passive-interface g0/0"] : []),
+]];
+
+export const CLI_LABS: CliLab[] = [
+  {
+    id: "vlans-trunk",
+    title: "Two teams, two switches",
+    brief: "Sales and Engineering share two switches. Keep the teams apart at layer 2, and let each team talk across the link between the switches. The PCs stay in one IP range until they are renumbered, so VLANs are the only thing separating them.",
+    tasks: [
+      "On SW1 and SW2 create VLAN 10 named SALES and VLAN 20 named ENG.",
+      "Put fa0/1 (PC1, PC3) in VLAN 10 and fa0/2 (PC2, PC4) in VLAN 20.",
+      "Make fa0/8 an 802.1Q trunk with native VLAN 99, carrying only VLANs 10 and 20.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 40, ip: "10.1.1.1/24" },
+        { name: "PC2", kind: "host", x: 30, y: 130, ip: "10.1.1.2/24" },
+        { name: "SW1", kind: "switch", x: 110, y: 85 },
+        { name: "SW2", kind: "switch", x: 210, y: 85 },
+        { name: "PC3", kind: "host", x: 290, y: 40, ip: "10.1.1.3/24" },
+        { name: "PC4", kind: "host", x: 290, y: 130, ip: "10.1.1.4/24" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["PC2:eth0", "SW1:fa0/2"], ["SW1:fa0/8", "SW2:fa0/8"], ["PC3:eth0", "SW2:fa0/1"], ["PC4:eth0", "SW2:fa0/2"]],
+    },
+    checks: [
+      reaches("PC1", "PC3", "10.1.1.3"),
+      reaches("PC2", "PC4", "10.1.1.4"),
+      blocked("PC1", "PC2", "10.1.1.2"),
+      blocked("PC1", "PC4", "10.1.1.4"),
+      ...vlanChecks("SW1"),
+      ...vlanChecks("SW2"),
+    ],
+    hints: [
+      "Three jobs on each switch: create the VLANs, assign the access ports, then build the link between switches.",
+      "VLANs are made in global configuration (vlan 10, then name). Ports are set in interface configuration with switchport commands.",
+      "On fa0/8: switchport mode trunk, switchport trunk native vlan 99, switchport trunk allowed vlan 10,20. Do the same on both switches.",
+    ],
+    lesson: "An access port puts untagged frames into one VLAN. A trunk carries several VLANs and tags each frame with its VLAN ID, except the native VLAN, which travels untagged and so must match on both ends.",
+    solution: [vlanSwitch("SW1", ["fa0/1", "fa0/2"]), vlanSwitch("SW2", ["fa0/1", "fa0/2"])],
+  },
+  {
+    id: "floating-static",
+    title: "The spare cable",
+    brief: "Two sites are joined by a main link and a spare one. Route over the main link, and have the spare take over by itself if the main cable is pulled.",
+    tasks: [
+      "Address the spare link: R1 g0/2 is 10.0.1.1/30 and R2 g0/2 is 10.0.1.2/30.",
+      "On both routers add a static route to the other LAN over the main link (R1 next hop 10.0.0.2, R2 next hop 10.0.0.1).",
+      "On both routers add a backup route over the spare link with administrative distance 200.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 90, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "R1", kind: "router", x: 110, y: 90, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "10.0.0.1/30" } },
+        { name: "R2", kind: "router", x: 210, y: 90, ifaceIps: { "g0/0": "10.0.0.2/30", "g0/1": "192.168.2.1/24" } },
+        { name: "PC2", kind: "host", x: 290, y: 90, ip: "192.168.2.10/24", gateway: "192.168.2.1" },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["R1:g0/1", "R2:g0/0"], ["R1:g0/2", "R2:g0/2"], ["R2:g0/1", "PC2:eth0"]],
+    },
+    checks: [
+      reaches("PC1", "PC2", "192.168.2.10"),
+      reaches("PC2", "PC1", "192.168.1.10"),
+      { kind: "show", device: "R1", command: "show ip route", line: "^S\\s+192\\.168\\.2\\.0/24 \\[1/0\\] via 10\\.0\\.0\\.2", label: "R1 routes over the main link" },
+      { kind: "show", device: "R2", command: "show ip route", line: "^S\\s+192\\.168\\.1\\.0/24 \\[1/0\\] via 10\\.0\\.0\\.1", label: "R2 routes over the main link" },
+      { kind: "show", device: "R1", command: "show running-config", line: "^ip route 192\\.168\\.2\\.0 255\\.255\\.255\\.0 10\\.0\\.1\\.2 200$", label: "R1 holds a backup route at distance 200" },
+      { kind: "show", device: "R2", command: "show running-config", line: "^ip route 192\\.168\\.1\\.0 255\\.255\\.255\\.0 10\\.0\\.1\\.1 200$", label: "R2 holds a backup route at distance 200" },
+      { kind: "ping", from: "PC1", to: "192.168.2.10", expect: "ok", down: ["R1:g0/1", "R2:g0/0"], label: "PC1 still reaches PC2 with the main cable pulled" },
+    ],
+    hints: [
+      "A router only knows its connected networks until you teach it more. Both directions need teaching.",
+      "ip route takes a network, a mask, a next hop and, optionally, a distance. Lower distance wins.",
+      "On R1: ip route 192.168.2.0 255.255.255.0 10.0.0.2 and the same again with 10.0.1.2 200. Mirror it on R2.",
+    ],
+    lesson: "A floating static route is an ordinary static route with a worse (higher) administrative distance. It stays out of the routing table until the preferred route disappears.",
+    solution: [
+      ["R1", ["enable", "configure terminal", "interface g0/2", "ip address 10.0.1.1 255.255.255.252", "exit", "ip route 192.168.2.0 255.255.255.0 10.0.0.2", "ip route 192.168.2.0 255.255.255.0 10.0.1.2 200"]],
+      ["R2", ["enable", "configure terminal", "interface g0/2", "ip address 10.0.1.2 255.255.255.252", "exit", "ip route 192.168.1.0 255.255.255.0 10.0.0.1", "ip route 192.168.1.0 255.255.255.0 10.0.1.1 200"]],
+    ],
+  },
+  {
+    id: "ospf-three",
+    title: "Let the routers talk",
+    brief: "Three routers in a row, all addressed, none with a route beyond its own cables. Run single-area OSPF so the two LANs reach each other, and keep OSPF hellos off the LANs.",
+    tasks: [
+      "Run OSPF process 1 in area 0 on R1, R2 and R3, covering every addressed interface.",
+      "Set the router IDs to 1.1.1.1, 2.2.2.2 and 3.3.3.3.",
+      "Make the LAN interfaces (g0/0 on R1 and R3) passive.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 24, y: 90, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "R1", kind: "router", x: 90, y: 90, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "10.0.12.1/30" } },
+        { name: "R2", kind: "router", x: 160, y: 90, ifaceIps: { "g0/0": "10.0.12.2/30", "g0/1": "10.0.23.1/30" } },
+        { name: "R3", kind: "router", x: 230, y: 90, ifaceIps: { "g0/0": "192.168.3.1/24", "g0/1": "10.0.23.2/30" } },
+        { name: "PC3", kind: "host", x: 296, y: 90, ip: "192.168.3.10/24", gateway: "192.168.3.1" },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["R1:g0/1", "R2:g0/0"], ["R2:g0/1", "R3:g0/1"], ["R3:g0/0", "PC3:eth0"]],
+    },
+    checks: [
+      reaches("PC1", "PC3", "192.168.3.10"),
+      reaches("PC3", "PC1", "192.168.1.10"),
+      ...["1.1.1.1", "3.3.3.3"].map((id): LabCheck => ({ kind: "show", device: "R2", command: "show ip ospf neighbor", line: `^${id.replaceAll(".", "\\.")}\\s+\\d+\\s+FULL/`, label: `R2 is FULL with neighbour ${id}` })),
+      { kind: "show", device: "R1", command: "show ip ospf neighbor", line: "^2\\.2\\.2\\.2\\s+\\d+\\s+FULL/", label: "R1 sees R2 as 2.2.2.2" },
+      { kind: "show", device: "R1", command: "show ip route", line: "^O\\s+192\\.168\\.3\\.0/24 ", label: "R1 learns the far LAN from OSPF" },
+      ...["R1", "R3"].map((r): LabCheck => ({ kind: "show", device: r, command: "show running-config", section: "router ospf 1", line: "^ passive-interface GigabitEthernet0/0$", label: `${r}: the LAN interface is passive` })),
+    ],
+    hints: [
+      "Each router needs to be told which of its interfaces take part. Neighbours only form where both ends do.",
+      "Under router ospf 1, a network statement takes an address and a wildcard mask (the inverse of the subnet mask): /30 is 0.0.0.3.",
+      "R1: router-id 1.1.1.1, network 192.168.1.0 0.0.0.255 area 0, network 10.0.12.0 0.0.0.3 area 0, passive-interface g0/0. Follow the same pattern on R2 and R3.",
+    ],
+    lesson: "A network statement picks interfaces whose address falls in the range; OSPF then advertises their subnets. A passive interface is still advertised but sends no hellos, so no neighbour can form on a user LAN.",
+    solution: [
+      ospfRouter("R1", "1.1.1.1", ["192.168.1.0 0.0.0.255", "10.0.12.0 0.0.0.3"], true),
+      ospfRouter("R2", "2.2.2.2", ["10.0.12.0 0.0.0.3", "10.0.23.0 0.0.0.3"], false),
+      ospfRouter("R3", "3.3.3.3", ["192.168.3.0 0.0.0.255", "10.0.23.0 0.0.0.3"], true),
+    ],
+  },
+  {
+    id: "pat-edge",
+    title: "One address for the office",
+    brief: "The office uses private addresses and the outside server has no route back to them. Share R1's outside address with PAT, but the lobby kiosk (PC2) must not get out at all.",
+    tasks: [
+      "Mark R1 g0/0 as NAT inside and g0/1 as NAT outside.",
+      "Overload g0/1 for sources in 192.168.1.0/24, chosen by an access list.",
+      "Have R1 filter PC2 (192.168.1.11) so nothing it sends reaches the outside server, without affecting PC1.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 40, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "PC2", kind: "host", x: 30, y: 130, ip: "192.168.1.11/24", gateway: "192.168.1.1" },
+        { name: "SW1", kind: "switch", x: 110, y: 85 },
+        { name: "R1", kind: "router", x: 200, y: 85, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "203.0.113.1/24" } },
+        { name: "Server", kind: "host", x: 290, y: 85, ip: "203.0.113.50/24" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["PC2:eth0", "SW1:fa0/2"], ["SW1:fa0/8", "R1:g0/0"], ["R1:g0/1", "Server:eth0"]],
+    },
+    checks: [
+      reaches("PC1", "the server", "203.0.113.50"),
+      { kind: "ping", from: "PC2", to: "203.0.113.50", expect: "filtered", label: "R1 filters PC2's traffic to the server" },
+      reaches("PC2", "PC1", "192.168.1.10"),
+      { kind: "show", device: "R1", command: "show running-config", line: "^ip nat inside source list \\S+ interface GigabitEthernet0/1 overload$", label: "PAT overloads g0/1 from a source list" },
+      { kind: "show", device: "R1", command: "show ip nat translations", after: [{ from: "PC1", to: "203.0.113.50" }], line: "^icmp\\s+203\\.0\\.113\\.1:\\d+\\s+192\\.168\\.1\\.10:", label: "PC1 appears in the translation table as 203.0.113.1" },
+    ],
+    hints: [
+      "PAT needs three things: which side is inside, which is outside, and which sources to translate.",
+      "Interfaces take ip nat inside or ip nat outside. The global ip nat inside source command ties an access list to the outside interface with overload.",
+      "access-list 1 permit 192.168.1.0 0.0.0.255 picks the NAT sources. To block PC2, deny ip host 192.168.1.11 any in list 100, then permit ip any any, and apply it in on g0/0.",
+    ],
+    lesson: "PAT shares one address by keeping ports (for ping, the ICMP identifier) apart. The NAT source list only chooses what gets translated; to block a host outright, filter it with an interface access list.",
+    solution: [["R1", [
+      "enable", "configure terminal",
+      "access-list 1 permit 192.168.1.0 0.0.0.255",
+      "access-list 100 deny ip host 192.168.1.11 any", "access-list 100 permit ip any any",
+      "interface g0/0", "ip nat inside", "ip access-group 100 in",
+      "interface g0/1", "ip nat outside", "exit",
+      "ip nat inside source list 1 interface g0/1 overload",
+    ]]],
+  },
+];

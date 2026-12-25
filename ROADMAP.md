@@ -175,7 +175,7 @@ Do 6.2 and 6.3 first (they are above), then this section in order.
     - [x] 8.4b-3 Single-area OSPF: neighbour and route computation in the simulator, `router ospf` / `network` / `passive-interface`, `show ip ospf neighbor`, `O` routes.
   - [x] 8.4c Terminal UI on `/lab/cli` (mobile keyboard friendly, history, tab completion).
 - [ ] 8.5 CLI lab scenarios (10, batches of 3-4): build the network from a brief, graded by end-state checks and `show` output, with a 3-rung hint ladder each.
-  - [ ] 8.5a Grading engine, `/lab/scenarios` page and 4 scenarios: VLANs and trunk, floating static backup, OSPF over three routers, PAT with a blocked host.
+  - [x] 8.5a Grading engine, `/lab/scenarios` page and 4 scenarios: VLANs and trunk, floating static backup, OSPF over three routers, PAT with a blocked host.
   - [ ] 8.5b 3 scenarios: standard vs extended ACL placement, static NAT for a server, DHCP relay.
   - [ ] 8.5c 3 scenarios: OSPF costs and path choice, default route to an ISP, a mixed switch-and-router build.
 - [ ] 8.6 Packet builder and decoder: assemble an IPv4 header byte by byte, compute the header checksum, build a TCP segment with the pseudo-header checksum, decode a hex dump. Tasks are generated and checked by `lib/net`; links from the captures page.

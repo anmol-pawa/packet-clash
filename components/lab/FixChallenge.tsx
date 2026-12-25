@@ -2,12 +2,9 @@
 import { useEffect, useState } from "react";
 import { CHALLENGES, describeCheck, gradeChallenge, type CheckResult } from "@/lib/net/sim/challenges";
 import { portNames, type TopoSpec } from "@/lib/net/sim/topology";
-import type { DeviceKind } from "@/lib/net/sim/model";
+import { TopologyDiagram } from "@/components/lab/TopologyDiagram";
 
 const KEY = "packet-clash-fixed";
-const COLORS: Record<DeviceKind, string> = { host: "#5ad1a5", switch: "#6ea8ff", router: "#ffb347" };
-const GLYPH: Record<DeviceKind, string> = { host: "PC", switch: "SW", router: "RT" };
-const nodeOf = (e: string) => e.split(":")[0];
 
 function loadSolved(): string[] {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
@@ -39,7 +36,6 @@ export function FixChallenge() {
     }
   };
 
-  const pos = new Map(spec.devices.map((d) => [d.name, d]));
   const btn = "pixel-button min-h-11 px-3 py-2 text-[10px]";
   const field = "w-full rounded border border-[#3b3470] bg-[#14102e] px-2 py-2 text-base text-white";
 
@@ -58,19 +54,7 @@ export function FixChallenge() {
         <p className="text-sm">{c.brief}</p>
       </section>
 
-      <svg viewBox={`0 ${Math.min(...spec.devices.map((d) => d.y)) - 30} 320 ${Math.max(...spec.devices.map((d) => d.y)) - Math.min(...spec.devices.map((d) => d.y)) + 70}`} className="w-full rounded border-2 border-[#3b3470] bg-[#0f0c24]" role="img" aria-label="Network diagram">
-        {spec.cables.map(([a, b]) => {
-          const pa = pos.get(nodeOf(a)), pb = pos.get(nodeOf(b));
-          return pa && pb ? <line key={a + b} x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y} stroke="#6b62b0" strokeWidth={2} /> : null;
-        })}
-        {spec.devices.map((d) => (
-          <g key={d.name} transform={`translate(${d.x} ${d.y})`}>
-            <rect x={-14} y={-12} width={28} height={24} rx={3} fill={COLORS[d.kind]} stroke="#14102e" strokeWidth={2} />
-            <text y={4} textAnchor="middle" fontSize={9} fontFamily="monospace" fill="#14102e" fontWeight="bold">{GLYPH[d.kind]}</text>
-            <text y={25} textAnchor="middle" fontSize={8} fontFamily="monospace" fill="#d7d2ff">{d.name}</text>
-          </g>
-        ))}
-      </svg>
+      <TopologyDiagram spec={spec} />
 
       <section className="grid gap-2 sm:grid-cols-2" aria-label="Device settings">
         {spec.devices.filter((d) => d.kind !== "switch" || d.ports).map((d) => (

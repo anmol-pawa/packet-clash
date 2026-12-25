@@ -1104,3 +1104,13 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1045 tests, `build:pages` (186 files precached). Playwright on the static export at 1280×800 and iPhone 14: configured OSPF on both routers through the UI, pinged both ways, used TAB, `?` and history; no console errors, no horizontal page overflow; screenshots reviewed.
 - Known gaps: on a phone, long `show` lines scroll sideways inside the terminal; the lab is not saved across reloads; Tab does not complete interface names.
 - Next: 8.5 CLI lab scenarios (first batch of 3-4).
+
+## 2026-12-26: 8.5a CLI lab scenarios, first batch
+- Main was clean and level with origin; lock taken. Split 8.5 into 8.5a-c (10 scenarios: 4 + 3 + 3).
+- **Added** `/lab/scenarios` (linked from `/lab`) with four labs: VLANs and a trunk across two switches, a floating static backup, OSPF over three routers, PAT with a kiosk filtered out. Each has tasks, a diagram, a port/address list, a 3-rung hint ladder and a per-check result list; solved labs are remembered.
+- **Added** `lib/net/cli/labs.ts`: grading by simulated pings (optionally with a cable pulled, or requiring an administratively-prohibited refusal) and by reading `show` output, all on copies of the learner's network. Labs are data in `content/lab/cliLabs.ts`, each with a solution the tests type into the CLI.
+- **Changed**: the terminal and the diagram are now shared components (`CliConsole`, `TopologyDiagram`), used by `/lab/cli` and `/lab/fix`.
+- **Tests**: 12 new in `tests/cliLabs.test.ts`, including wrong answers that must fail.
+- Verified: lint, typecheck, unit tests, `build:pages`. Playwright on the static export at 1280×800 and iPhone 14: solved the VLAN lab by typing it (13/14 then 14/14), tick survives reload, `/lab/cli` ping and reset and `/lab/fix` still work; no console errors, no horizontal page overflow; screenshots reviewed.
+- Known gaps: a half-configured lab is not saved across reloads or scenario switches; long terminal lines scroll sideways on a phone.
+- Next: 8.5b (ACL placement, static NAT, DHCP relay).

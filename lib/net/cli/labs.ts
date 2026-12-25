@@ -1,0 +1,82 @@
+// CLI lab scenarios (8.5): grading. A lab is graded on the learner's network by simulated pings and by
+// reading `show` output, both on copies, so checking never changes what the learner sees.
+import type { Network } from "../sim/model";
+import { iface, ep } from "../sim/model";
+import { ping } from "../sim/l3";
+import { buildNetwork, type TopoSpec } from "../sim/topology";
+import { flushLearned } from "./change";
+import { execute, openSession } from "./session";
+
+export type LabCheck =
+  | {
+      kind: "ping";
+      from: string;
+      /** Dotted address. */
+      to: string;
+      /** "filtered": a router must refuse it (ICMP administratively prohibited), not merely leave it unanswered. */
+      expect: "ok" | "fail" | "filtered";
+      /** Interfaces ("R1:g0/1") shut for this check only, as if a cable were pulled. */
+      down?: string[];
+      label: string;
+    }
+  | {
+      kind: "show";
+      device: string;
+      /** A privileged-mode command, run through the CLI engine. */
+      command: string;
+      /** Regular expression (case-insensitive) one output line must match. */
+      line: string;
+      /** Only look inside the block that starts with this line, as in "interface FastEthernet0/8". */
+      section?: string;
+      /** Pings sent first, so tables such as NAT translations have something to show. */
+      after?: { from: string; to: string }[];
+      label: string;
+    };
+
+export interface CliLab {
+  id: string;
+  title: string;
+  brief: string;
+  tasks: string[];
+  spec: TopoSpec;
+  checks: LabCheck[];
+  /** Three rungs, vaguest first. */
+  hints: [string, string, string];
+  lesson: string;
+  /** A known-good answer, typed per device from user mode. Tests run it to prove the lab is solvable. */
+  solution: [device: string, lines: string[]][];
+}
+
+export interface LabResult { label: string; passed: boolean }
+
+export const labNetwork = (lab: CliLab): Network => buildNetwork(lab.spec).net;
+
+/** The lines from `header` up to the next "!" of a configuration, header excluded. */
+export function sectionOf(lines: readonly string[], header: string): string[] {
+  const start = lines.indexOf(header);
+  if (start < 0) return [];
+  const end = lines.indexOf("!", start);
+  return lines.slice(start + 1, end < 0 ? undefined : end);
+}
+
+function runCheck(net: Network, check: LabCheck): boolean {
+  const copy = structuredClone(net);
+  if (check.kind === "ping") {
+    for (const target of check.down ?? []) iface(copy, ep(target)).up = false;
+    flushLearned(copy);
+    const o = ping(copy, check.from, check.to).outcome;
+    if (check.expect === "filtered") return o.kind === "unreachable" && o.code === 13;
+    return (o.kind === "reply") === (check.expect === "ok");
+  }
+  flushLearned(copy);
+  for (const p of check.after ?? []) ping(copy, p.from, p.to);
+  const output = execute({ ...openSession(copy, check.device), mode: "priv" }, check.command).output;
+  const lines = check.section ? sectionOf(output, check.section) : output;
+  const wanted = new RegExp(check.line, "i");
+  return lines.some((l) => wanted.test(l));
+}
+
+export function gradeLab(net: Network, lab: CliLab): { results: LabResult[]; solved: boolean } {
+  const results = lab.checks.map((c) => ({ label: c.label, passed: runCheck(net, c) }));
+  return { results, solved: results.every((r) => r.passed) };
+}
