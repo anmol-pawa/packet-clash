@@ -1,0 +1,36 @@
+1:"$Sreact.fragment"
+2:"/packet-clash/_next/static/chunks/30jv6dxo2k2fj.js"
+3:I[39756,["$2"],"default"]
+4:I[37457,["$2"],"default"]
+5:"/packet-clash/_next/static/chunks/3_msauxtyf6nb.js"
+6:"/packet-clash/_next/static/chunks/30245wo2z3qvy.js"
+7:"/packet-clash/_next/static/chunks/28p1xg2u8mfe5.js"
+8:"/packet-clash/_next/static/chunks/3wu97c4d24jfc.js"
+9:I[22016,["$2","$5","$6","$7","$8"],""]
+a:I[64576,["$2"],"PwaRegister"]
+13:I[7919,["$2","$5","$6","$7","$8"],"CliScenarios"]
+14:I[97367,["$2"],"OutletBoundary"]
+15:"$Sreact.suspense"
+18:"ViewportBoundary"
+19:I[97367,["$2"],"$18"]
+1a:"MetadataBoundary"
+1b:I[97367,["$2"],"$1a"]
+1c:I[27201,["$2"],"IconMark"]
+:HL["/packet-clash/_next/static/chunks/05z4q40b8c871.css","style"]
+:HL["/packet-clash/_next/static/chunks/0t9ftvcd875ug.css","style"]
+c:X
+f:X
+f:C
+12:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","main",null,{"className":"mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4","children":[["$","header",null,{"className":"flex items-center justify-between font-pixel text-[10px] text-[#9d93d6]","children":[["$","$L9",null,{"href":"/lab","className":"back-link py-2 hover:text-white","children":"◀ LAB"}],["$","h1",null,{"className":"text-xs text-[#ffd257] sm:text-sm","children":"CLI SCENARIOS"}]]}],["$","$L13",null,{}]]}],[["$","script","script-0",{"src":"/packet-clash/_next/static/chunks/3_msauxtyf6nb.js","async":true}],["$","script","script-1",{"src":"/packet-clash/_next/static/chunks/30245wo2z3qvy.js","async":true}],["$","script","script-2",{"src":"/packet-clash/_next/static/chunks/28p1xg2u8mfe5.js","async":true}],["$","script","script-3",{"src":"/packet-clash/_next/static/chunks/3wu97c4d24jfc.js","async":true}]],["$","$L14",null,{"children":["$","$15",null,{"name":"Next.MetadataOutlet","children":"$@16"}]}]]}],"p":"$@17","v":null,"s":"$c"}}]]
+10:[["children",{"s":"scenarios","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L4",null,{}]}]]}],"p":"$@11","v":"$f","s":"$c"},"c":"$Q12"}]]
+d:[["children",{"s":"lab","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L4",null,{}]}]]}],"p":"$@e","v":"$f","s":"$c"},"c":"$Q10"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/packet-clash/_next/static/chunks/05z4q40b8c871.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/packet-clash/_next/static/chunks/0t9ftvcd875ug.css","precedence":"next"}],["$","script","script-0",{"src":"/packet-clash/_next/static/chunks/30jv6dxo2k2fj.js","async":true}]],["$","html",null,{"lang":"en","className":"BrFEAq_variable k6SQQW_variable Zy_X_G_variable h-full","children":["$","body",null,{"className":"min-h-full","children":[["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L4",null,{}],"notFound":[["$","main",null,{"className":"flex min-h-dvh flex-col items-center justify-center gap-6 p-4 text-center","children":[["$","h1",null,{"className":"font-pixel text-xl text-[#ffd257]","children":"404 · PACKET LOST"}],["$","p",null,{"className":"max-w-xs text-lg","children":"This route has no entry in the routing table."}],["$","$L9",null,{"href":"/","className":"pixel-button px-5 py-3 text-sm","children":"BACK HOME"}]]}],[]]}],["$","$La",null,{}]]}]}]]}],"p":"$@b","v":null,"s":"$c"},"c":"$Qd"},"h":{"r":["$","$1","h",{"children":[null,["$","$L19",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#141029"}]]}],["$","$L1b",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$15",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"CLI scenarios — Packet Clash"}],["$","meta","1",{"name":"description","content":"Catch, train and battle packet creatures while you learn computer networks, from the OSI model and subnetting to TCP, DNS, TLS and interview questions."}],["$","link","2",{"rel":"manifest","href":"/packet-clash/manifest.webmanifest"}],["$","meta","3",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","4",{"name":"apple-mobile-web-app-title","content":"Packet Clash"}],["$","meta","5",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","link","6",{"rel":"icon","href":"/packet-clash/icon.png?icon.1v6eyzmfwf4z5.png","sizes":"64x64","type":"image/png"}],["$","link","7",{"rel":"apple-touch-icon","href":"/packet-clash/apple-icon.png?apple-icon.0mpzxjl6m8rsh.png","sizes":"180x180","type":"image/png"}],["$","$L1c","8",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@1d","v":null,"s":"$c"}},"u":"$@1e","b":"fn8ECZmnkS794QEzTbZZ9"}
+16:null
+c:300
+1e:true
+c:C
+11:"$undefined"
+e:"$undefined"
+b:"$undefined"
+1d:"$undefined"
+17:"$undefined"
