@@ -36,6 +36,8 @@ export type LabCheck =
       command: string;
       /** Regular expression (case-insensitive) one output line must match. */
       line: string;
+      /** Regular expression no output line may match. */
+      never?: string;
       /** Only look inside the block that starts with this line, as in "interface FastEthernet0/8". */
       section?: string;
       /** Pings sent first, so tables such as NAT translations have something to show. */
@@ -49,6 +51,8 @@ export interface CliLab {
   brief: string;
   tasks: string[];
   spec: TopoSpec;
+  /** Configuration already on the devices when the lab starts, typed from user mode. */
+  preconfig?: [device: string, lines: string[]][];
   checks: LabCheck[];
   /** Three rungs, vaguest first. */
   hints: [string, string, string];
@@ -59,7 +63,14 @@ export interface CliLab {
 
 export interface LabResult { label: string; passed: boolean }
 
-export const labNetwork = (lab: CliLab): Network => buildNetwork(lab.spec).net;
+/** Type `lines` into one device and return the network that results. */
+function typed(net: Network, name: string, lines: readonly string[]): Network {
+  let s = openSession(net, name);
+  for (const line of lines) s = execute(s, line).session;
+  return s.net;
+}
+
+export const labNetwork = (lab: CliLab): Network => (lab.preconfig ?? []).reduce((net, [name, lines]) => typed(net, name, lines), buildNetwork(lab.spec).net);
 
 /** The lines from `header` up to the next "!" of a configuration, header excluded. */
 export function sectionOf(lines: readonly string[], header: string): string[] {
@@ -98,7 +109,8 @@ function runCheck(net: Network, check: LabCheck, clients: readonly string[]): bo
   const output = execute({ ...openSession(copy, check.device), mode: "priv" }, check.command).output;
   const lines = check.section ? sectionOf(output, check.section) : output;
   const wanted = new RegExp(check.line, "i");
-  return lines.some((l) => wanted.test(l));
+  const banned = check.never === undefined ? null : new RegExp(check.never, "i");
+  return lines.some((l) => wanted.test(l)) && !(banned && lines.some((l) => banned.test(l)));
 }
 
 export function gradeLab(net: Network, lab: CliLab): { results: LabResult[]; solved: boolean } {

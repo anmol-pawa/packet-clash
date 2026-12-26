@@ -1123,3 +1123,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - **Tests**: 1065 pass, including wrong placements and half-done answers that must fail.
 - Verified: lint, typecheck, 1065 tests, `build:pages` (192 files precached). Playwright on the static export at 1280×800 and iPhone 14: solved all three labs by typing; no console errors, no horizontal page overflow; screenshots reviewed. CI and Pages not checked (Actions quota).
 - Next: 8.5c (OSPF costs, default route to an ISP, a mixed switch-and-router build).
+
+## 2026-12-27: 8.5c CLI lab scenarios, third batch (closes 8.5)
+- **Added** three labs (10 in total): OSPF costs with failover, default routes to an ISP with the return route, and a two-switch, one-router VLAN build with a guest filter.
+- **Added** to lab grading: `preconfig` (CLI lines already on the devices at the start) and `never` (a pattern no `show` line may match).
+- **Tests**: 1073 pass; new wrong answers include a cost changed at one end only and costs that merely tie.
+- Verified: lint, typecheck, 1073 tests, `build:pages`. Playwright on the static export at 1280×800 and iPhone 14: solved all three by typing; no console errors, no horizontal page overflow; screenshots reviewed. CI and Pages not checked (Actions quota).
+- Known gaps: only ICMP is simulated; no router-on-a-stick subinterfaces or `default-information originate`.
+- Next: 8.6 packet builder and decoder.

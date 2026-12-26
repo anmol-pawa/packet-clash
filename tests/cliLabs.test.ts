@@ -89,6 +89,29 @@ describe("CLI lab scenarios", () => {
     const net = solve(l, (x) => !x.startsWith("ip helper") || ++seen === 1);
     expect(failed(l, net)).toEqual(["PC2 is leased an address for its floor", "PC2 can ping the server"]);
   });
+  it("types every preconfigured line without a CLI error", () => {
+    for (const l of CLI_LABS) if (l.preconfig) expect(() => solve({ ...l, preconfig: [], solution: l.preconfig! })).not.toThrow();
+  });
+  it("catches a cost changed at one end only", () => {
+    const l = lab("ospf-cost");
+    expect(failed(l, solve({ ...l, solution: [l.solution[0]] }))).toEqual(["R3 reaches the far LAN through R2 only"]);
+  });
+  it("catches a cost that only ties the two paths", () => {
+    const l = lab("ospf-cost");
+    const net = solve({ ...l, solution: l.solution.map(([d, lines]) => [d, lines.map((x) => x.replace("cost 10", "cost 2"))]) });
+    // Equal cost installs both, printing the second next hop on its own line.
+    const table = execute({ ...openSession(net, "R1"), mode: "priv" }, "show ip route").output.join("\n");
+    expect(table).toContain("via 10.0.13.2");
+    expect(failed(l, net)).toEqual(["R1 reaches the far LAN through R2 only", "R3 reaches the far LAN through R2 only"]);
+  });
+  it("catches a missing route back to the office", () => {
+    const l = lab("default-isp");
+    expect(failed(l, solve(l, (x) => !x.includes("255.255.255.240")))).toEqual(["PC1 can ping the web server", "Web can ping PC1"]);
+  });
+  it("catches guests left unfiltered", () => {
+    const l = lab("switch-and-router");
+    expect(failed(l, solve(l, (x) => !x.startsWith("ip access-group")))).toEqual(["R1 filters PC2's traffic to the server", "R1 filters PC3's traffic to the server"]);
+  });
   it("reads only the named block of a configuration", () => {
     const lines = ["interface A", " x", "!", "interface B", " y", "!"];
     expect(sectionOf(lines, "interface B")).toEqual([" y"]);

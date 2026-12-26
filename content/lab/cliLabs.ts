@@ -1,4 +1,4 @@
-// CLI lab scenarios (8.5a, 8.5b). Briefs and hints are original wording.
+// CLI lab scenarios (8.5a-c). Briefs and hints are original wording.
 import type { CliLab, LabCheck } from "@/lib/net/cli/labs";
 
 const reaches = (from: string, name: string, to: string): LabCheck => ({ kind: "ping", from, to, expect: "ok", label: `${from} can ping ${name}` });
@@ -299,6 +299,126 @@ export const CLI_LABS: CliLab[] = [
     solution: [
       ["R1", ["enable", "configure terminal", "interface g0/0", "ip helper-address 10.0.0.5", "interface g0/2", "ip helper-address 10.0.0.5"]],
       ["R2", ["enable", "configure terminal", "ip route 192.168.1.0 255.255.255.0 10.0.12.1", "ip route 192.168.2.0 255.255.255.0 10.0.12.1"]],
+    ],
+  },
+  {
+    id: "ospf-cost",
+    title: "Take the long way",
+    brief: "R1 and R3 have a direct link, but it is a metered backup. OSPF is already running and picks it because it is the shorter path. Make traffic between the two LANs go through R2, and still fall back to the direct link if that path fails.",
+    tasks: [
+      "Change OSPF interface costs so R1 reaches 192.168.3.0/24 through R2, and R3 reaches 192.168.1.0/24 through R2.",
+      "Keep the direct link (g0/2 on R1 and R3) in OSPF so it can take over.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 24, y: 150, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "R1", kind: "router", x: 86, y: 150, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "10.0.12.1/30", "g0/2": "10.0.13.1/30" } },
+        { name: "R2", kind: "router", x: 160, y: 60, ifaceIps: { "g0/0": "10.0.12.2/30", "g0/1": "10.0.23.1/30" } },
+        { name: "R3", kind: "router", x: 234, y: 150, ifaceIps: { "g0/0": "192.168.3.1/24", "g0/1": "10.0.23.2/30", "g0/2": "10.0.13.2/30" } },
+        { name: "PC3", kind: "host", x: 296, y: 150, ip: "192.168.3.10/24", gateway: "192.168.3.1" },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["R1:g0/1", "R2:g0/0"], ["R2:g0/1", "R3:g0/1"], ["R1:g0/2", "R3:g0/2"], ["R3:g0/0", "PC3:eth0"]],
+    },
+    preconfig: [
+      ospfRouter("R1", "1.1.1.1", ["192.168.1.0 0.0.0.255", "10.0.0.0 0.0.255.255"], true),
+      ospfRouter("R2", "2.2.2.2", ["10.0.0.0 0.0.255.255"], false),
+      ospfRouter("R3", "3.3.3.3", ["192.168.3.0 0.0.0.255", "10.0.0.0 0.0.255.255"], true),
+    ],
+    checks: [
+      reaches("PC1", "PC3", "192.168.3.10"),
+      { kind: "show", device: "R1", command: "show ip route", line: "^O\\s+192\\.168\\.3\\.0/24 \\[110/\\d+\\] via 10\\.0\\.12\\.2,", never: "via 10\\.0\\.13\\.2\\b", label: "R1 reaches the far LAN through R2 only" },
+      { kind: "show", device: "R3", command: "show ip route", line: "^O\\s+192\\.168\\.1\\.0/24 \\[110/\\d+\\] via 10\\.0\\.23\\.1,", never: "via 10\\.0\\.13\\.1\\b", label: "R3 reaches the far LAN through R2 only" },
+      { kind: "ping", from: "PC1", to: "192.168.3.10", expect: "ok", down: ["R1:g0/1", "R2:g0/0"], label: "With the R1 to R2 cable pulled, PC1 still reaches PC3" },
+      { kind: "ping", from: "PC1", to: "192.168.3.10", expect: "ok", down: ["R2:g0/1", "R3:g0/1"], label: "With the R2 to R3 cable pulled, PC1 still reaches PC3" },
+    ],
+    hints: [
+      "OSPF adds up the cost of every outgoing interface on the way, and the lowest total wins. show ip route prints it after the 110.",
+      "Every link here costs 1. The path through R2 totals 3 and the direct one 2, so the direct link must cost more than 2.",
+      "On R1 and on R3: interface g0/2, ip ospf cost 10.",
+    ],
+    lesson: "OSPF cost is added along the outgoing interfaces, so each direction is decided separately: change both ends or the two directions take different paths. A tie installs both routes and shares the traffic.",
+    solution: ["R1", "R3"].map((r): [string, string[]] => [r, ["enable", "configure terminal", "interface g0/2", "ip ospf cost 10"]]),
+  },
+  {
+    id: "default-isp",
+    title: "The way out",
+    brief: "The office has a public block, 203.0.113.0/28, and the provider already routes it to your edge router R2. Inside, nobody knows the way out. Use default routes rather than listing internet networks.",
+    tasks: [
+      "Give R1 a default route towards R2.",
+      "Give R2 a default route towards the ISP (192.0.2.2).",
+      "Make sure replies arriving at R2 can reach the office LAN.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 24, y: 90, ip: "203.0.113.10/28", gateway: "203.0.113.1" },
+        { name: "R1", kind: "router", x: 88, y: 90, ifaceIps: { "g0/0": "203.0.113.1/28", "g0/1": "10.0.0.1/30" } },
+        { name: "R2", kind: "router", x: 160, y: 90, ifaceIps: { "g0/0": "10.0.0.2/30", "g0/1": "192.0.2.1/30" } },
+        { name: "ISP", kind: "router", x: 232, y: 90, ifaceIps: { "g0/0": "192.0.2.2/30", "g0/1": "198.51.100.1/24" }, routes: ["203.0.113.0/28 via 192.0.2.1"] },
+        { name: "Web", kind: "host", x: 296, y: 90, ip: "198.51.100.10/24", gateway: "198.51.100.1" },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["R1:g0/1", "R2:g0/0"], ["R2:g0/1", "ISP:g0/0"], ["ISP:g0/1", "Web:eth0"]],
+    },
+    checks: [
+      reaches("PC1", "the web server", "198.51.100.10"),
+      reaches("Web", "PC1", "203.0.113.10"),
+      { kind: "show", device: "R1", command: "show ip route", line: "^S\\*\\s+0\\.0\\.0\\.0/0 \\[1/0\\] via 10\\.0\\.0\\.2", label: "R1 has a default route to R2" },
+      { kind: "show", device: "R2", command: "show ip route", line: "^S\\*\\s+0\\.0\\.0\\.0/0 \\[1/0\\] via 192\\.0\\.2\\.2", label: "R2 has a default route to the ISP" },
+    ],
+    hints: [
+      "A default route matches every destination, but any more specific route beats it.",
+      "It is written as network 0.0.0.0 with mask 0.0.0.0. R2 also needs to know where 203.0.113.0/28 lives.",
+      "R1: ip route 0.0.0.0 0.0.0.0 10.0.0.2. R2: ip route 0.0.0.0 0.0.0.0 192.0.2.2 and ip route 203.0.113.0 255.255.255.240 10.0.0.1.",
+    ],
+    lesson: "Longest prefix match puts 0.0.0.0/0 last, so it is used only when nothing else fits. Without a specific route back to the LAN, R2 would send replies out of its own default to the ISP, which returns them: a routing loop that ends when TTL runs out.",
+    solution: [
+      ["R1", ["enable", "configure terminal", "ip route 0.0.0.0 0.0.0.0 10.0.0.2"]],
+      ["R2", ["enable", "configure terminal", "ip route 0.0.0.0 0.0.0.0 192.0.2.2", "ip route 203.0.113.0 255.255.255.240 10.0.0.1"]],
+    ],
+  },
+  {
+    id: "switch-and-router",
+    title: "Build the floor",
+    brief: "A new floor: two switches and a router with nothing configured on the office side. Staff are VLAN 10, guests VLAN 20. R1 routes between them over one cable per VLAN. Guests must not reach the file server.",
+    tasks: [
+      "On both switches create VLANs 10 and 20, and make fa0/8 a trunk.",
+      "SW1: PC1 (fa0/1) in VLAN 10, PC2 (fa0/2) in VLAN 20. SW2: R1 g0/0 (fa0/1) in VLAN 10, R1 g0/1 (fa0/2) and PC3 (fa0/3) in VLAN 20.",
+      "Address R1: g0/0 is 192.168.10.1/24 and g0/1 is 192.168.20.1/24.",
+      "Stop the guest subnet, 192.168.20.0/24, reaching the server with an access list on R1.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 24, y: 40, ip: "192.168.10.10/24", gateway: "192.168.10.1" },
+        { name: "PC2", kind: "host", x: 24, y: 140, ip: "192.168.20.10/24", gateway: "192.168.20.1" },
+        { name: "SW1", kind: "switch", x: 90, y: 90 },
+        { name: "SW2", kind: "switch", x: 165, y: 90 },
+        { name: "PC3", kind: "host", x: 165, y: 170, ip: "192.168.20.11/24", gateway: "192.168.20.1" },
+        { name: "R1", kind: "router", x: 235, y: 90, ifaceIps: { "g0/2": "10.0.0.1/24" } },
+        { name: "Server", kind: "host", x: 296, y: 90, ip: "10.0.0.10/24", gateway: "10.0.0.1" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["PC2:eth0", "SW1:fa0/2"], ["SW1:fa0/8", "SW2:fa0/8"], ["SW2:fa0/1", "R1:g0/0"], ["SW2:fa0/2", "R1:g0/1"], ["SW2:fa0/3", "PC3:eth0"], ["R1:g0/2", "Server:eth0"]],
+    },
+    checks: [
+      reaches("PC1", "PC2 through R1", "192.168.20.10"),
+      reaches("PC2", "PC3", "192.168.20.11"),
+      reaches("PC1", "the server", "10.0.0.10"),
+      { kind: "ping", from: "PC2", to: "10.0.0.10", expect: "filtered", label: "R1 filters PC2's traffic to the server" },
+      { kind: "ping", from: "PC3", to: "10.0.0.10", expect: "filtered", label: "R1 filters PC3's traffic to the server" },
+      { kind: "show", device: "SW1", command: "show vlan brief", line: "^10\\s.*Fa0/1\\b", label: "SW1: fa0/1 is in VLAN 10" },
+      { kind: "show", device: "SW1", command: "show vlan brief", line: "^20\\s.*Fa0/2\\b", label: "SW1: fa0/2 is in VLAN 20" },
+      { kind: "show", device: "SW2", command: "show vlan brief", line: "^10\\s.*Fa0/1\\b", label: "SW2: fa0/1 is in VLAN 10" },
+      { kind: "show", device: "SW2", command: "show vlan brief", line: "^20\\s.*Fa0/2, Fa0/3\\b", label: "SW2: fa0/2 and fa0/3 are in VLAN 20" },
+      ...["SW1", "SW2"].map((sw): LabCheck => ({ kind: "show", device: sw, command: "show running-config", section: "interface FastEthernet0/8", line: "^ switchport mode trunk$", label: `${sw}: fa0/8 is a trunk` })),
+    ],
+    hints: [
+      "Work outwards: layer 2 first (VLANs, access ports, trunk), then the router's addresses, then the filter.",
+      "A router port plugged into an access port belongs to that VLAN without any VLAN setting of its own. For the filter, a source-only list placed next to the server is enough.",
+      "R1: access-list 1 deny 192.168.20.0 0.0.0.255, access-list 1 permit any, then ip access-group 1 out on g0/2.",
+    ],
+    lesson: "Each VLAN is its own broadcast domain and subnet, so traffic between VLANs has to pass through a router. One cable per VLAN works for two; a router on a stick or a layer 3 switch does the same job without a port for every VLAN.",
+    solution: [
+      ["SW1", ["enable", "configure terminal", "vlan 10", "vlan 20", "exit", "interface fa0/1", "switchport access vlan 10", "interface fa0/2", "switchport access vlan 20", "interface fa0/8", "switchport mode trunk"]],
+      ["SW2", ["enable", "configure terminal", "vlan 10", "vlan 20", "exit", "interface fa0/1", "switchport access vlan 10", "interface fa0/2", "switchport access vlan 20", "interface fa0/3", "switchport access vlan 20", "interface fa0/8", "switchport mode trunk"]],
+      ["R1", ["enable", "configure terminal", "interface g0/0", "ip address 192.168.10.1 255.255.255.0", "interface g0/1", "ip address 192.168.20.1 255.255.255.0", "exit", "access-list 1 deny 192.168.20.0 0.0.0.255", "access-list 1 permit any", "interface g0/2", "ip access-group 1 out"]],
     ],
   },
 ];
