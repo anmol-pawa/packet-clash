@@ -63,6 +63,32 @@ describe("CLI lab scenarios", () => {
     const net = solve({ ...l, solution: l.solution.map(([d, lines]) => [d, lines.map((x) => (x.startsWith("access-list 1 ") ? "access-list 1 permit host 192.168.1.10" : x))]) }, (x) => !x.startsWith("ip access-group"));
     expect(failed(l, net)).toEqual(["R1 filters PC2's traffic to the server"]);
   });
+  it("catches a standard list placed next to the source", () => {
+    const l = lab("acl-placement");
+    const near: CliLab["solution"] = [["R1", ["enable", "configure terminal", "access-list 1 deny host 192.168.1.11", "access-list 1 permit any", "interface g0/0", "ip access-group 1 in"]]];
+    expect(failed(l, solve({ ...l, solution: near }))).toContain("PC2 can ping the Lab");
+  });
+  it("catches the extended list placed at the far router", () => {
+    const l = lab("acl-placement");
+    const far: CliLab["solution"] = [l.solution[0], ["R2", ["enable", "configure terminal", "access-list 101 deny ip host 192.168.1.10 host 192.168.3.10", "access-list 101 permit ip any any", "interface g0/2", "ip access-group 101 out"]]];
+    expect(failed(l, solve({ ...l, solution: far }))).toEqual(["R1 has an extended access list", "R1 filters inbound on the office interface"]);
+  });
+  it("catches an inbound list that names the private address", () => {
+    const l = lab("static-nat");
+    const net = solve({ ...l, solution: l.solution.map(([d, lines]) => [d, lines.map((x) => x.replace("permit icmp any host 203.0.113.10", "permit icmp any host 192.168.1.20"))]) });
+    expect(failed(l, net)).toEqual(["Customer can ping the published address", "Server can ping the customer"]);
+  });
+  it("gives no lease while the server has no route back to the relay", () => {
+    const l = lab("dhcp-relay");
+    const net = solve(l, (x) => !x.startsWith("ip route"));
+    expect(failed(l, net)).toEqual(l.checks.map((c) => c.label));
+  });
+  it("leases only the floor whose interface relays", () => {
+    const l = lab("dhcp-relay");
+    let seen = 0;
+    const net = solve(l, (x) => !x.startsWith("ip helper") || ++seen === 1);
+    expect(failed(l, net)).toEqual(["PC2 is leased an address for its floor", "PC2 can ping the server"]);
+  });
   it("reads only the named block of a configuration", () => {
     const lines = ["interface A", " x", "!", "interface B", " y", "!"];
     expect(sectionOf(lines, "interface B")).toEqual([" y"]);

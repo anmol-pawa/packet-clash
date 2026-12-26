@@ -114,6 +114,9 @@ function handler(): IpHandler {
         const srv = [...net.devices.values()].find((x) => x.dhcpServer && x.ifaces.some((n) => n.ip === nic.helper));
         if (!srv) { trace.push({ t: "drop", device: d.name, iface: nicName, reason: `no DHCP service at ${formatIp(nic.helper)}` }); return; }
         const relayed: DhcpMsg = { ...m, giaddr: m.giaddr ?? nic.ip };
+        // The server answers by unicast to giaddr (RFC 2131 4.1), so without a route back no offer arrives.
+        const back = ping(net, srv.name, relayed.giaddr!);
+        if (back.outcome.kind !== "reply") { trace.push({ t: "drop", device: srv.name, iface: "-", reason: `no path back to the relay ${formatIp(relayed.giaddr!)}` }); return; }
         const r = serve(srv, relayed.giaddr!, nic.helper, relayed, trace);
         if (r) reply(r, m.clientMac);
       }

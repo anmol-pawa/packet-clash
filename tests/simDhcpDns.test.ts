@@ -86,8 +86,11 @@ describe("DHCP", () => {
     connect(n, "c1", "sw:fa0/1"); connect(n, "sw:fa0/2", "r1:g0/0"); connect(n, "r1:g0/1", "r2:g0/0");
     addDhcpPool(n, "r2", { name: "REMOTE", network: "10.1.0.0/24" });
     setHelper(n, "r1:g0/0", "10.9.0.2");
-    // r2 has no route back to 10.1.0.0/24 but the relay ping sources from the 10.9.0.1 interface, so it still works;
-    // the relayed offer is what the client sees.
+    // The offer is unicast to giaddr 10.1.0.1, which r2 cannot reach until it has a route back.
+    const lost = dhcpClient(n, "c1");
+    expect(lost.bound).toBe(false);
+    expect(lost.trace.some((e) => e.t === "drop" && e.reason.includes("no path back"))).toBe(true);
+    addRoute(n, "r2", "10.1.0.0/24", "10.9.0.1");
     expect(dhcpClient(n, "c1").bound).toBe(true);
     setHelper(n, "r1:g0/0", "10.9.0.99");
     expect(dhcpClient(n, "c1").bound).toBe(false);

@@ -1114,3 +1114,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, unit tests, `build:pages`. Playwright on the static export at 1280×800 and iPhone 14: solved the VLAN lab by typing it (13/14 then 14/14), tick survives reload, `/lab/cli` ping and reset and `/lab/fix` still work; no console errors, no horizontal page overflow; screenshots reviewed.
 - Known gaps: a half-configured lab is not saved across reloads or scenario switches; long terminal lines scroll sideways on a phone.
 - Next: 8.5b (ACL placement, static NAT, DHCP relay).
+
+## 2026-12-27: 8.5b CLI lab scenarios, second batch
+- Main was clean and level with origin; lock taken.
+- **Added** three labs to `/lab/scenarios` (7 in total): standard vs extended ACL placement, static NAT for a server with an inbound filter naming the inside global address, and DHCP relay for two floors across two routers.
+- **Fixed** the simulator leasing through a relay even when the server had no route back to `giaddr` (RFC 2131 4.1: the server unicasts its reply there). One test in `tests/simDhcpDns.test.ts` asserted the old shortcut under the title "missing return route"; it now expects no lease until the route exists.
+- **Added** a `lease` check kind; DHCP clients ask again before every check. The ports-and-addresses panel also lists DHCP pools and preconfigured routes.
+- **Tests**: 1065 pass, including wrong placements and half-done answers that must fail.
+- Verified: lint, typecheck, 1065 tests, `build:pages` (192 files precached). Playwright on the static export at 1280×800 and iPhone 14: solved all three labs by typing; no console errors, no horizontal page overflow; screenshots reviewed. CI and Pages not checked (Actions quota).
+- Next: 8.5c (OSPF costs, default route to an ISP, a mixed switch-and-router build).

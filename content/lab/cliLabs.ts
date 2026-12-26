@@ -1,4 +1,4 @@
-// CLI lab scenarios, first batch (8.5a). Briefs and hints are original wording.
+// CLI lab scenarios (8.5a, 8.5b). Briefs and hints are original wording.
 import type { CliLab, LabCheck } from "@/lib/net/cli/labs";
 
 const reaches = (from: string, name: string, to: string): LabCheck => ({ kind: "ping", from, to, expect: "ok", label: `${from} can ping ${name}` });
@@ -182,5 +182,123 @@ export const CLI_LABS: CliLab[] = [
       "interface g0/1", "ip nat outside", "exit",
       "ip nat inside source list 1 interface g0/1 overload",
     ]]],
+  },
+  {
+    id: "acl-placement",
+    title: "Put the filter in the right place",
+    brief: "Staff and guests share an office LAN. Guests must not reach Payroll, and staff must not reach the test Lab. Everything else stays open. Routing is already done; the work is choosing the kind of access list, the router, the interface and the direction.",
+    tasks: [
+      "Keep PC2 (guest) away from Payroll with a standard access list on R2, placed so PC2 can still reach the Lab.",
+      "Keep PC1 (staff) away from the Lab with an extended access list on R1, so the traffic is dropped before it crosses the link.",
+      "Leave all other traffic alone.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 24, y: 40, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "PC2", kind: "host", x: 24, y: 140, ip: "192.168.1.11/24", gateway: "192.168.1.1" },
+        { name: "SW1", kind: "switch", x: 82, y: 90 },
+        { name: "R1", kind: "router", x: 142, y: 90, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "10.0.0.1/30" }, routes: ["192.168.2.0/24 via 10.0.0.2", "192.168.3.0/24 via 10.0.0.2"] },
+        { name: "R2", kind: "router", x: 216, y: 90, ifaceIps: { "g0/0": "10.0.0.2/30", "g0/1": "192.168.2.1/24", "g0/2": "192.168.3.1/24" }, routes: ["192.168.1.0/24 via 10.0.0.1"] },
+        { name: "Payroll", kind: "host", x: 290, y: 40, ip: "192.168.2.10/24", gateway: "192.168.2.1" },
+        { name: "Lab", kind: "host", x: 290, y: 140, ip: "192.168.3.10/24", gateway: "192.168.3.1" },
+      ],
+      cables: [["PC1:eth0", "SW1:fa0/1"], ["PC2:eth0", "SW1:fa0/2"], ["SW1:fa0/8", "R1:g0/0"], ["R1:g0/1", "R2:g0/0"], ["R2:g0/1", "Payroll:eth0"], ["R2:g0/2", "Lab:eth0"]],
+    },
+    checks: [
+      reaches("PC1", "Payroll", "192.168.2.10"),
+      reaches("PC2", "the Lab", "192.168.3.10"),
+      reaches("Lab", "Payroll", "192.168.2.10"),
+      { kind: "ping", from: "PC2", to: "192.168.2.10", expect: "filtered", label: "A router refuses PC2's traffic to Payroll" },
+      { kind: "ping", from: "PC1", to: "192.168.3.10", expect: "filtered", label: "A router refuses PC1's traffic to the Lab" },
+      { kind: "show", device: "R2", command: "show running-config", line: "^(access-list ([1-9]\\d?|1[3-9]\\d\\d) |ip access-list standard )", label: "R2 has a standard access list" },
+      { kind: "show", device: "R2", command: "show running-config", section: "interface GigabitEthernet0/1", line: "^ ip access-group \\S+ out$", label: "R2 filters outbound on the Payroll interface" },
+      { kind: "show", device: "R1", command: "show running-config", line: "^(access-list (1\\d\\d|2[0-6]\\d\\d) |ip access-list extended )", label: "R1 has an extended access list" },
+      { kind: "show", device: "R1", command: "show running-config", section: "interface GigabitEthernet0/0", line: "^ ip access-group \\S+ in$", label: "R1 filters inbound on the office interface" },
+    ],
+    hints: [
+      "Ask what each kind of list can match. One sees only the source address; the other sees source and destination.",
+      "A source-only list placed early blocks that source from everywhere, so it goes near the destination. A list that names both ends can go near the source.",
+      "R2: access-list 1 deny host 192.168.1.11, access-list 1 permit any, then ip access-group 1 out on g0/1. R1: access-list 101 deny ip host 192.168.1.10 host 192.168.3.10, access-list 101 permit ip any any, then ip access-group 101 in on g0/0.",
+    ],
+    lesson: "Standard lists match only the source, so put them close to the destination. Extended lists match source and destination, so put them close to the source and save the bandwidth. Every list ends in an implicit deny, so permit what should still pass.",
+    solution: [
+      ["R2", ["enable", "configure terminal", "access-list 1 deny host 192.168.1.11", "access-list 1 permit any", "interface g0/1", "ip access-group 1 out"]],
+      ["R1", ["enable", "configure terminal", "access-list 101 deny ip host 192.168.1.10 host 192.168.3.10", "access-list 101 permit ip any any", "interface g0/0", "ip access-group 101 in"]],
+    ],
+  },
+  {
+    id: "static-nat",
+    title: "Publish the server",
+    brief: "A server on a private address has to be reachable from a customer on the outside, at 203.0.113.10. Nothing else behind or on R1 should answer the outside. The simulator tests with ping, so allow ICMP to stand in for the real service.",
+    tasks: [
+      "Mark R1 g0/0 as NAT inside and g0/1 as NAT outside.",
+      "Map the server, 192.168.1.20, one to one to 203.0.113.10.",
+      "Filter inbound on g0/1 so outsiders can send ICMP to 203.0.113.10 and nothing else.",
+    ],
+    spec: {
+      devices: [
+        { name: "Server", kind: "host", x: 30, y: 40, ip: "192.168.1.20/24", gateway: "192.168.1.1" },
+        { name: "PC1", kind: "host", x: 30, y: 130, ip: "192.168.1.10/24", gateway: "192.168.1.1" },
+        { name: "SW1", kind: "switch", x: 110, y: 85 },
+        { name: "R1", kind: "router", x: 200, y: 85, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "203.0.113.1/24" } },
+        { name: "Customer", kind: "host", x: 286, y: 85, ip: "203.0.113.50/24" },
+      ],
+      cables: [["Server:eth0", "SW1:fa0/1"], ["PC1:eth0", "SW1:fa0/2"], ["SW1:fa0/8", "R1:g0/0"], ["R1:g0/1", "Customer:eth0"]],
+    },
+    checks: [
+      reaches("Customer", "the published address", "203.0.113.10"),
+      reaches("Server", "the customer", "203.0.113.50"),
+      reaches("PC1", "the server", "192.168.1.20"),
+      { kind: "show", device: "R1", command: "show ip nat translations", line: "^---\\s+203\\.0\\.113\\.10\\s+192\\.168\\.1\\.20\\s", label: "R1 holds a static translation for the server" },
+      { kind: "ping", from: "Customer", to: "203.0.113.1", expect: "filtered", label: "R1 refuses outsiders pinging its own address" },
+    ],
+    hints: [
+      "A one-to-one mapping works in both directions, unlike overload, which only remembers connections started inside.",
+      "ip nat inside source static takes the inside local address, then the inside global one. The inbound filter is checked before the address is translated back.",
+      "ip nat inside source static 192.168.1.20 203.0.113.10, then access-list 100 permit icmp any host 203.0.113.10 and ip access-group 100 in on g0/1.",
+    ],
+    lesson: "Static NAT gives an inside host a fixed outside address, so outsiders can start the conversation. An inbound list on the outside interface runs before the translation, so it must name the inside global address, not the private one.",
+    solution: [["R1", [
+      "enable", "configure terminal",
+      "ip nat inside source static 192.168.1.20 203.0.113.10",
+      "access-list 100 permit icmp any host 203.0.113.10",
+      "interface g0/0", "ip nat inside",
+      "interface g0/1", "ip nat outside", "ip access-group 100 in",
+    ]]],
+  },
+  {
+    id: "dhcp-relay",
+    title: "One server, two floors",
+    brief: "Both floors use DHCP, but the only DHCP server sits two routers away. It already has a pool for each floor. Neither PC gets an address.",
+    tasks: [
+      "Have R1 relay DHCP from both floor interfaces (g0/0 and g0/2) to 10.0.0.5.",
+      "Make sure the server's answers can get back: check what R2 knows how to reach.",
+    ],
+    spec: {
+      devices: [
+        { name: "PC1", kind: "host", x: 30, y: 40, dhcp: true },
+        { name: "PC2", kind: "host", x: 30, y: 140, dhcp: true },
+        { name: "R1", kind: "router", x: 115, y: 90, ifaceIps: { "g0/0": "192.168.1.1/24", "g0/1": "10.0.12.1/30", "g0/2": "192.168.2.1/24" }, routes: ["10.0.0.0/24 via 10.0.12.2"] },
+        { name: "R2", kind: "router", x: 205, y: 90, ifaceIps: { "g0/0": "10.0.12.2/30", "g0/1": "10.0.0.1/24" } },
+        { name: "DHCP", kind: "host", x: 290, y: 90, ip: "10.0.0.5/24", gateway: "10.0.0.1", dhcpPools: ["FLOOR1 192.168.1.0/24 gateway 192.168.1.1", "FLOOR2 192.168.2.0/24 gateway 192.168.2.1"] },
+      ],
+      cables: [["PC1:eth0", "R1:g0/0"], ["PC2:eth0", "R1:g0/2"], ["R1:g0/1", "R2:g0/0"], ["R2:g0/1", "DHCP:eth0"]],
+    },
+    checks: [
+      { kind: "lease", host: "PC1", subnet: "192.168.1.0/24", gateway: "192.168.1.1", label: "PC1 is leased an address for its floor" },
+      { kind: "lease", host: "PC2", subnet: "192.168.2.0/24", gateway: "192.168.2.1", label: "PC2 is leased an address for its floor" },
+      reaches("PC1", "the server", "10.0.0.5"),
+      reaches("PC2", "the server", "10.0.0.5"),
+    ],
+    hints: [
+      "A client with no address can only broadcast, and a router does not forward broadcasts.",
+      "ip helper-address goes on the interface that faces the clients. The relay writes that interface's address into the request, and the server replies to it.",
+      "R1: ip helper-address 10.0.0.5 on g0/0 and on g0/2. R2: ip route 192.168.1.0 255.255.255.0 10.0.12.1 and ip route 192.168.2.0 255.255.255.0 10.0.12.1.",
+    ],
+    lesson: "A relay turns the client's broadcast into a unicast and fills in giaddr with its own interface address. The server picks the pool from giaddr and sends the reply there, so it needs a route back to every relayed subnet.",
+    solution: [
+      ["R1", ["enable", "configure terminal", "interface g0/0", "ip helper-address 10.0.0.5", "interface g0/2", "ip helper-address 10.0.0.5"]],
+      ["R2", ["enable", "configure terminal", "ip route 192.168.1.0 255.255.255.0 10.0.12.1", "ip route 192.168.2.0 255.255.255.0 10.0.12.1"]],
+    ],
   },
 ];

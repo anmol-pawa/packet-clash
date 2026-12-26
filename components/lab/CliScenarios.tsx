@@ -20,6 +20,9 @@ function facts(lab: CliLab): { cables: string[]; addresses: string[] } {
     addresses: lab.spec.devices.flatMap((d) => [
       ...(d.ip ? [`${d.name} ${d.ip}${d.gateway ? `, gateway ${d.gateway}` : ""}`] : []),
       ...Object.entries(d.ifaceIps ?? {}).map(([port, ip]) => `${d.name} ${port} ${ip}`),
+      ...(d.dhcp ? [`${d.name} asks DHCP`] : []),
+      ...(d.dhcpPools ?? []).map((pool) => `${d.name} pool ${pool}`),
+      ...(d.routes ?? []).map((r) => `${d.name} route ${r}`),
     ]),
   };
 }
