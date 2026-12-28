@@ -26,6 +26,9 @@ export default function LabPage() {
       <Link href="/lab/fix" className="pixel-button flex min-h-12 items-center justify-center px-3 py-3 text-xs" data-testid="fix-link">
         FIX THE NETWORK ▶
       </Link>
+      <Link href="/lab/packets" className="pixel-button flex min-h-12 items-center justify-center px-3 py-3 text-xs" data-testid="packets-link">
+        PACKET BUILDER ▶
+      </Link>
       <LabSession />
     </main>
   );
