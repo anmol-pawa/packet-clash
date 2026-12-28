@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { moveStep, parseNumber, scrambleSteps, sortMarks, type Question, type Response } from "@/game/engine/questions";
+import { fillParts, moveStep, parseNumber, scrambleSteps, sortMarks, type Question, type Response } from "@/game/engine/questions";
 import { TYPE_INFO, type PacketType } from "@/game/engine/types";
 import { InfoStrip, MoveMenu } from "./MoveMenu";
 
@@ -45,6 +45,10 @@ export function QuestionPanel(p: PanelProps) {
       return <OrderPanel {...p} q={q} />;
     case "sort":
       return <SortPanel {...p} q={q} />;
+    case "bugspot":
+      return <BugSpotPanel {...p} q={q} />;
+    case "fill":
+      return <FillPanel {...p} q={q} />;
   }
 }
 
@@ -283,6 +287,80 @@ function SortPanel({ q, locked, response, info, onSubmit }: PanelProps & { q: Ex
         })}
       </div>
       {!locked && <FireButton disabled={tray.length > 0} onClick={() => onSubmit({ kind: "sort", bins: placed })} />}
+    </Frame>
+  );
+}
+
+function BugSpotPanel({ q, locked, response, info, onSubmit }: PanelProps & { q: Extract<Question, { kind: "bugspot" }> }) {
+  const [picked, setPicked] = useState<number[]>([]);
+  const shown = locked && response?.kind === "bugspot" ? response.lines : picked;
+  const toggle = (i: number) => setPicked((x) => (x.includes(i) ? x.filter((j) => j !== i) : [...x, i].sort((a, b) => a - b)));
+  return (
+    <Frame info={info} moveType={q.type} testId="bugspot-panel">
+      <p className="mb-1.5 px-1 font-pixel text-[8px] text-[#9d93d6] sm:text-[9px]">TAP THE BUGGY LINE{q.answers.length > 1 ? "S" : ""}</p>
+      <div className="overflow-x-auto rounded-sm bg-black/60" role="group" aria-label="Code lines">
+        <div className="flex w-max min-w-full flex-col">
+          {q.lines.map((line, i) => {
+            const on = shown.includes(i);
+            const right = q.answers.includes(i);
+            const color = !locked ? (on ? "#ffd257" : "transparent") : right ? "#6bf0a8" : on ? "#ff8a8a" : "transparent";
+            return (
+              <button key={i} type="button" disabled={locked} aria-pressed={on} onClick={() => toggle(i)} className="flex min-h-11 w-full items-center gap-2 border-2 px-1 text-left font-mono text-[11px] text-[#8af77a] sm:text-sm" style={{ borderColor: color }} data-testid={`line-${i}`}>
+                <span className="w-4 shrink-0 text-right text-[#9d93d6]">{i + 1}</span>
+                <span className="whitespace-pre">{line}</span>
+                {locked && (right || on) && <span style={{ color }}>{right ? "✓" : "✗"}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {!locked && <FireButton disabled={picked.length === 0} onClick={() => onSubmit({ kind: "bugspot", lines: picked })} />}
+    </Frame>
+  );
+}
+
+function FillPanel({ q, locked, response, info, onSubmit }: PanelProps & { q: Extract<Question, { kind: "fill" }> }) {
+  const [picked, setPicked] = useState<(number | null)[]>(() => q.blanks.map(() => null));
+  const [active, setActive] = useState(0);
+  const shown = locked && response?.kind === "fill" ? response.choices : picked;
+  const choose = (option: number) => {
+    const next = picked.map((c, i) => (i === active ? option : c));
+    setPicked(next);
+    const empty = next.indexOf(null);
+    if (empty >= 0) setActive(empty);
+  };
+  return (
+    <Frame info={info} moveType={q.type} testId="fill-panel">
+      <p className="mb-1.5 px-1 font-pixel text-[8px] text-[#9d93d6] sm:text-[9px]">FILL EVERY BLANK</p>
+      <div className="overflow-x-auto rounded-sm bg-black/60 p-2 font-mono text-[11px] text-[#8af77a] sm:text-sm">
+        {q.lines.map((line, i) => (
+          <div key={i} className="min-h-5 w-max whitespace-pre leading-relaxed">
+            {fillParts(line).map((part, j) => {
+              if (typeof part === "string") return <span key={j}>{part}</span>;
+              const b = part.blank;
+              const c = shown[b];
+              const color = !locked ? (b === active ? "#ffd257" : "#9d93d6") : c === q.blanks[b].answer ? "#6bf0a8" : "#ff8a8a";
+              return (
+                <button key={j} type="button" disabled={locked} onClick={() => setActive(b)} aria-pressed={!locked && b === active} className="mx-0.5 min-h-11 min-w-11 rounded-sm border-2 px-1 text-white" style={{ borderColor: color }} data-testid={`blank-${b}`}>
+                  {c === null || c === undefined ? `(${b + 1}) ?` : q.blanks[b].options[c]}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      {!locked && (
+        <>
+          <div className="mt-2 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2" role="group" aria-label={`Options for blank ${active + 1}`}>
+            {q.blanks[active].options.map((o, i) => (
+              <button key={o} type="button" onClick={() => choose(i)} aria-pressed={picked[active] === i} className="min-h-11 rounded-sm border-2 bg-black/40 px-2 py-1 font-mono text-xs text-white sm:text-sm" style={{ borderColor: picked[active] === i ? "#ffd257" : "#3b3175" }} data-testid={`option-${i}`}>
+                {o}
+              </button>
+            ))}
+          </div>
+          <FireButton disabled={picked.includes(null)} onClick={() => onSubmit({ kind: "fill", choices: picked })} />
+        </>
+      )}
     </Frame>
   );
 }

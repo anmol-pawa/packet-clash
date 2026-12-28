@@ -1,0 +1,197 @@
+/**
+ * Socket-programming code reading (ROADMAP 8.7). Every snippet here is compiled
+ * and run by `tests/codeReading.test.ts` against mock system calls: the fixed
+ * program passes, and the buggy line or any wrong blank makes it fail.
+ */
+import type { BugSpotQuestion, FillQuestion } from "@/game/engine/questions";
+
+const base = { topic: "interview", type: "TRANSPORT", difficulty: 3 } as const;
+const bug = (q: Omit<BugSpotQuestion, keyof typeof base | "kind">): BugSpotQuestion => ({ ...base, kind: "bugspot", ...q });
+const fill = (q: Omit<FillQuestion, keyof typeof base | "kind">): FillQuestion => ({ ...base, kind: "fill", ...q });
+
+export const CODE_QUESTIONS: (BugSpotQuestion | FillQuestion)[] = [
+  bug({
+    id: "code-echo-write",
+    prompt: "This echo server loses bytes under load. Tap the line that causes it.",
+    lines: [
+      "void echo(int fd) {",
+      "    char buf[512];",
+      "    for (;;) {",
+      "        ssize_t n = read(fd, buf, sizeof buf);",
+      "        if (n <= 0)",
+      "            break;",
+      "        write(fd, buf, n);",
+      "    }",
+      "}",
+    ],
+    answers: [6],
+    explain: "write() may accept only part of the buffer (a full send buffer on a non-blocking socket, or a signal part way through) and returns how much it took. Ignoring that count silently drops the rest. Loop until all n bytes are written.",
+  }),
+  fill({
+    id: "code-send-all",
+    prompt: "Finish send_all so every byte goes out even when write() is partial.",
+    lines: [
+      "int send_all(int fd, const char *p, size_t len) {",
+      "    size_t sent = 0;",
+      "    while (___1___) {",
+      "        ssize_t n = write(fd, ___2___);",
+      "        if (n < 0)",
+      "            return -1;",
+      "        sent += n;",
+      "    }",
+      "    return 0;",
+      "}",
+    ],
+    blanks: [
+      { options: ["sent < len", "sent == 0", "sent <= len"], answer: 0 },
+      { options: ["p, len", "p + sent, len - sent", "p + sent, len", "p, len - sent"], answer: 1 },
+    ],
+    explain: "Keep writing while bytes remain, starting where the last call stopped (p + sent) and asking only for what is left (len - sent). Restarting at p sends duplicates; asking for len from an offset reads past the buffer.",
+  }),
+  fill({
+    id: "code-reuseaddr",
+    prompt: "Restarting this server fails with EADDRINUSE while old connections sit in TIME_WAIT. Fix it.",
+    lines: [
+      "int listener(const struct sockaddr_in *a) {",
+      "    int s = socket(AF_INET, SOCK_STREAM, 0);",
+      "    int on = 1;",
+      "    setsockopt(s, ___1___,",
+      "               ___2___, &on, sizeof on);",
+      "    if (bind(s, (const void *)a, sizeof *a) < 0)",
+      "        return -1;",
+      "    listen(s, SOMAXCONN);",
+      "    return s;",
+      "}",
+    ],
+    blanks: [
+      { options: ["SOL_SOCKET", "IPPROTO_TCP", "IPPROTO_IP"], answer: 0 },
+      { options: ["SO_KEEPALIVE", "SO_LINGER", "SO_REUSEADDR"], answer: 2 },
+    ],
+    explain: "SO_REUSEADDR, a socket-level option set before bind(), lets a listener bind its port while earlier connections are still in TIME_WAIT. Keepalive probes idle peers and linger changes what close() does; neither affects bind.",
+  }),
+  fill({
+    id: "code-eintr",
+    prompt: "A signal handler is installed without SA_RESTART. Make read_some survive an interrupted read.",
+    lines: [
+      "ssize_t read_some(int fd, char *b, size_t cap) {",
+      "    for (;;) {",
+      "        ssize_t n = read(fd, b, cap);",
+      "        if (n < 0 && errno == ___1___)",
+      "            ___2___;",
+      "        return n;",
+      "    }",
+      "}",
+    ],
+    blanks: [
+      { options: ["EPIPE", "EINTR", "ECONNRESET", "EBADF"], answer: 1 },
+      { options: ["break", "return 0", "continue"], answer: 2 },
+    ],
+    explain: "A blocking call interrupted by a signal before moving any data fails with EINTR. Nothing is wrong with the connection, so call again. Returning 0 would look like end of stream to the caller.",
+  }),
+  bug({
+    id: "code-accept-exit",
+    prompt: "One client that aborts while queued takes the whole server down. Tap the line responsible.",
+    lines: [
+      "void serve(int lfd) {",
+      "    for (;;) {",
+      "        int c = accept(lfd, NULL, NULL);",
+      "        if (c < 0)",
+      "            break;",
+      "        handle(c);",
+      "        close(c);",
+      "    }",
+      "}",
+    ],
+    answers: [4],
+    explain: "accept() can fail for one connection (ECONNABORTED) or be interrupted (EINTR) while the listener stays healthy. Breaking out stops the service for everyone. Retry those, log and back off on resource errors such as EMFILE, and stop only when the listener itself is broken.",
+  }),
+  fill({
+    id: "code-content-length",
+    prompt: "Read an HTTP body of exactly len bytes (from Content-Length).",
+    lines: [
+      "int read_body(int fd, char *body, size_t len) {",
+      "    size_t got = 0;",
+      "    while (got < len) {",
+      "        ssize_t n = read(fd, ___1___);",
+      "        if (n ___2___)",
+      "            return -1;",
+      "        got += n;",
+      "    }",
+      "    return 0;",
+      "}",
+    ],
+    blanks: [
+      { options: ["body, len", "body + got, len - got", "body + got, len"], answer: 1 },
+      { options: ["< 0", "<= 0", "== 0"], answer: 1 },
+    ],
+    explain: "TCP is a byte stream, so one read() may return any part of the body, and the bytes after it may belong to the next request: never ask for more than len - got. A return of 0 means the peer closed early; without handling it the loop spins forever.",
+  }),
+  bug({
+    id: "code-chunk-size",
+    prompt: "This chunked-response parser stops too early or cuts chunks short. Tap the bad line.",
+    lines: [
+      "/* line holds a chunk-size line, e.g. \"1a\" */",
+      "long chunk_size(const char *line) {",
+      "    char *end;",
+      "    long n = strtol(line, &end, 10);",
+      "    if (end == line || n < 0)",
+      "        return -1;",
+      "    return n;",
+      "}",
+    ],
+    answers: [3],
+    explain: "In Transfer-Encoding: chunked each chunk size is written in hexadecimal (RFC 9112 §7.1), so the base must be 16. \"1a\" means 26 bytes, not 1. A zero-size chunk ends the body; no Content-Length is needed.",
+  }),
+  fill({
+    id: "code-backoff",
+    prompt: "Thousands of clients fail together. Retry with exponential backoff and full jitter.",
+    lines: [
+      "/* rand_below(n): uniform in 0..n-1 */",
+      "int call_with_retry(int base_ms) {",
+      "    for (int k = 0; k < 5; k++) {",
+      "        if (try_request() == 0)",
+      "            return 0;",
+      "        sleep_ms(___1___);",
+      "    }",
+      "    return -1;",
+      "}",
+    ],
+    blanks: [{ options: ["base_ms", "base_ms << k", "rand_below((base_ms << k) + 1)", "rand_below(base_ms + 1)"], answer: 2 }],
+    explain: "Doubling the ceiling eases pressure on a struggling service, and drawing the whole delay at random stops the clients retrying in step. A fixed or merely doubled delay keeps them synchronised. Retry only requests that are safe to repeat.",
+  }),
+  bug({
+    id: "code-limiter-race",
+    prompt: "All request threads share tokens. With 1 token left, two requests get through. Tap both lines of the race.",
+    lines: [
+      "int allow(void) {",
+      "    if (tokens <= 0)",
+      "        return 0;",
+      "    tokens--;",
+      "    return 1;",
+      "}",
+    ],
+    answers: [1, 3],
+    explain: "The check and the decrement are separate steps: two threads can both see one token before either takes it. Hold a mutex across both, or use one atomic compare-and-swap. Across many servers the same applies to a shared store, where the check and update must be one atomic operation.",
+  }),
+  fill({
+    id: "code-half-close",
+    prompt: "The server replies only after it has read your whole request (to end of stream). Send it, then collect the reply.",
+    lines: [
+      "ssize_t ask(int fd, char *out, size_t cap) {",
+      "    write(fd, \"SUM 1 2\", 7);",
+      "    ___1___;",
+      "    size_t got = 0;",
+      "    ssize_t n;",
+      "    while ((n = read(fd, out + got,",
+      "                     cap - got)) ___2___)",
+      "        got += n;",
+      "    return n < 0 ? -1 : (ssize_t)got;",
+      "}",
+    ],
+    blanks: [
+      { options: ["close(fd)", "shutdown(fd, SHUT_RD)", "shutdown(fd, SHUT_WR)", "shutdown(fd, SHUT_RDWR)"], answer: 2 },
+      { options: ["> 0", "== 0", "< 0"], answer: 0 },
+    ],
+    explain: "shutdown(fd, SHUT_WR) sends a FIN, so the server sees end of stream, while your side can still receive: a half-close. close() or SHUT_RDWR would throw the reply away. Then read until read() returns 0.",
+  }),
+];
