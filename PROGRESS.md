@@ -1141,3 +1141,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Known gaps: no IP or TCP options, fragments, ICMP or Ethernet frames in the decoder. CI and Pages for this commit were not checked at the time of writing.
 - Dependabot branch (9 dependency updates) is still open for the owner.
 - Next: 8.7 socket-programming code reading (`bugspot` and `fill`).
+
+## 2026-12-29: 8.7 socket-programming code reading
+- **Added** `bugspot` and `fill` question kinds (adapted from Kernel Clash) to the question engine, `QuestionPanel` and the answer text.
+- **Added** `/lab/code` (linked from `/lab`) with 10 C snippets: partial write, `send_all`, `SO_REUSEADDR`, `EINTR`, accept loop, Content-Length body reads, chunk sizes, retry backoff with jitter, a rate-limiter race and half-close.
+- **Tests**: `tests/codeReading.test.ts` compiles every snippet with `gcc` against mock system calls and runs it: keyed answers pass, the buggy line and every wrong option fail. 1096 total. The test suite now needs `gcc` on the machine.
+- Verified: lint, typecheck, 1096 tests, `build:pages` (206 files precached). Playwright on the static export at 1280×800 and iPhone 14: played all 10 snippets, no console errors, no horizontal page overflow; screenshots of the first two reviewed on iPhone.
+- Known gaps: the snippets are only on `/lab/code`, not in battle decks; the chunked-framing snippet covers the size line, not a whole decoder.
+- Next: 8.8 trouble tickets.

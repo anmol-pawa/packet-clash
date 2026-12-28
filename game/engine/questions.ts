@@ -70,7 +70,31 @@ export interface SortQuestion extends QuestionBase {
   items: SortItem[];
 }
 
-export type Question = McqQuestion | MultiQuestion | NumericQuestion | OrderQuestion | SortQuestion;
+/** Tap every line of a code snippet that carries the bug. Ported from Kernel Clash. */
+export interface BugSpotQuestion extends QuestionBase {
+  kind: "bugspot";
+  /** The snippet, one string per source line (indentation kept). */
+  lines: string[];
+  /** Indexes into `lines`; the player must tap exactly these. */
+  answers: number[];
+}
+
+export interface FillBlank {
+  options: string[];
+  /** Index into `options`. */
+  answer: number;
+}
+
+/** Complete a short program by choosing the code for each blank. Ported from Kernel Clash. */
+export interface FillQuestion extends QuestionBase {
+  kind: "fill";
+  /** The program; a blank is written `___1___`, `___2___`, … (numbered from 1). */
+  lines: string[];
+  /** Blank n in the text is `blanks[n - 1]`. */
+  blanks: FillBlank[];
+}
+
+export type Question = McqQuestion | MultiQuestion | NumericQuestion | OrderQuestion | SortQuestion | BugSpotQuestion | FillQuestion;
 export type QuestionKind = Question["kind"];
 
 export type Response =
@@ -80,7 +104,11 @@ export type Response =
   /** The steps as the player arranged them. */
   | { kind: "order"; steps: string[] }
   /** The bin the player put each item in (by item index), or null if left unplaced. */
-  | { kind: "sort"; bins: (number | null)[] };
+  | { kind: "sort"; bins: (number | null)[] }
+  /** The line indexes the player marked as buggy. */
+  | { kind: "bugspot"; lines: number[] }
+  /** The option chosen for each blank, in blank order; null if left empty. */
+  | { kind: "fill"; choices: (number | null)[] };
 
 /** A seeded problem generator: the same seed always builds the same, solver-answered question. */
 export interface Generator {
@@ -107,6 +135,13 @@ export function grade(q: Question, r: Response): boolean {
       return r.kind === "order" && r.steps.length === q.steps.length && r.steps.every((s, i) => s === q.steps[i]);
     case "sort":
       return r.kind === "sort" && r.bins.length === q.items.length && sortMarks(q, r).every(Boolean);
+    case "bugspot": {
+      if (r.kind !== "bugspot") return false;
+      const got = new Set(r.lines);
+      return got.size === r.lines.length && got.size === q.answers.length && q.answers.every((i) => got.has(i));
+    }
+    case "fill":
+      return r.kind === "fill" && r.choices.length === q.blanks.length && q.blanks.every((b, i) => r.choices[i] === b.answer);
   }
 }
 
@@ -128,6 +163,10 @@ export function correctResponse(q: Question): Response {
       return { kind: "order", steps: [...q.steps] };
     case "sort":
       return { kind: "sort", bins: q.items.map((it) => it.bin) };
+    case "bugspot":
+      return { kind: "bugspot", lines: [...q.answers] };
+    case "fill":
+      return { kind: "fill", choices: q.blanks.map((b) => b.answer) };
   }
 }
 
@@ -152,7 +191,16 @@ export function answerText(q: Question): string {
         .filter((g) => g.items.length > 0)
         .map((g) => `${g.bin}: ${g.items.join(", ")}`)
         .join("; ");
+    case "bugspot":
+      return q.answers.map((i) => `line ${i + 1}: ${q.lines[i].trim()}`).join("; ");
+    case "fill":
+      return q.blanks.map((b, i) => `(${i + 1}) ${b.options[b.answer]}`).join("  ");
   }
+}
+
+/** A code line split into literal text and blank slots (0-based blank index). */
+export function fillParts(line: string): (string | { blank: number })[] {
+  return line.split(/___(\d+)___/).map((part, i) => (i % 2 ? { blank: Number(part) - 1 } : part)).filter((p) => p !== "");
 }
 
 /** A sort question's answer grouped by bin, in bin order (items in their shown order). */
