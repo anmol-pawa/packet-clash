@@ -1131,3 +1131,13 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1073 tests, `build:pages`. Playwright on the static export at 1280×800 and iPhone 14: solved all three by typing; no console errors, no horizontal page overflow; screenshots reviewed. CI and Pages not checked (Actions quota).
 - Known gaps: only ICMP is simulated; no router-on-a-stick subinterfaces or `default-information originate`.
 - Next: 8.6 packet builder and decoder.
+
+## 2026-12-29: 8.6 packet builder and decoder
+- Main was level with origin; lock taken. Actions quota note no longer applies by date.
+- **Added** `lib/net/packet.ts`: IPv4, TCP (with pseudo-header) and UDP headers to bytes, checksums, hex dumps and a decoder. `lib/net/packetTasks.ts`: seeded tasks of five kinds (build IPv4, IP checksum, build TCP, TCP checksum, decode a dump; some dumps arrive with a damaged TTL).
+- **Added** `/lab/packets` with a pinned hex keypad (no phone keyboard needed), per-field grading with the reason, and worked checksum steps. Linked from `/lab` and `/captures`.
+- **Tests**: 11 new in `tests/packet.test.ts` (worked IPv4 header example b861, an independent checksum implementation, every wrong field rejected over 300 seeds); 1084 total.
+- Verified: lint, typecheck, 1084 tests, `build:pages` (199 files precached). Playwright on the static export at 1280×800 and iPhone 14: each task type driven through the UI, an IP checksum solved, no console errors, no horizontal page overflow; screenshots reviewed.
+- Known gaps: no IP or TCP options, fragments, ICMP or Ethernet frames in the decoder. CI and Pages for this commit were not checked at the time of writing.
+- Dependabot branch (9 dependency updates) is still open for the owner.
+- Next: 8.7 socket-programming code reading (`bugspot` and `fill`).
