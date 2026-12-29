@@ -180,7 +180,7 @@ Do 6.2 and 6.3 first (they are above), then this section in order.
   - [x] 8.5c 3 scenarios: OSPF costs and path choice, default route to an ISP, a mixed switch-and-router build.
 - [x] 8.6 Packet builder and decoder: assemble an IPv4 header byte by byte, compute the header checksum, build a TCP segment with the pseudo-header checksum, decode a hex dump. Tasks are generated and checked by `lib/net`; links from the captures page.
 - [x] 8.7 Socket-programming code reading: port the `bugspot` and `fill` question kinds from Kernel Clash (copy and adapt, never import) and add 10 networking snippets: echo server with partial reads/writes, missing `SO_REUSEADDR`, ignoring `EINTR`, accept loop bugs, HTTP framing (Content-Length vs chunked), retry without backoff, rate-limiter race, half-close handling.
-- [ ] 8.8 Trouble tickets: 15 multi-step incidents ("site slow for one office", "intermittent timeouts", "only large uploads fail") with a diagnostic command menu whose outputs come from the simulator or authored traces, scored on root cause, steps taken and avoiding red herrings.
+- [x] 8.8 Trouble tickets: 15 multi-step incidents ("site slow for one office", "intermittent timeouts", "only large uploads fail") with a diagnostic command menu whose outputs come from the simulator or authored traces, scored on root cause, steps taken and avoiding red herrings.
 
 ## 9. New gyms (Internet-scale and modern application networking)
 

@@ -31,7 +31,7 @@ export interface TopoDevice {
   services?: string[];
   /** Host: gets address, mask and gateway from DHCP instead of `ip` and `gateway`. */
   dhcp?: boolean;
-  /** Host or router serving DHCP: pools as "NAME 10.0.0.0/24 gateway 10.0.0.1". */
+  /** Host or router serving DHCP: pools as "NAME 10.0.0.0/24 gateway 10.0.0.1", optionally followed by "dns 10.0.0.53". */
   dhcpPools?: string[];
   /** Host: resolver address ("ip name-server"). */
   dns?: string;
@@ -173,9 +173,9 @@ export function buildNetwork(spec: TopoSpec): { net: Network; problems: string[]
   for (const d of spec.devices) {
     for (const line of d.dhcpPools ?? []) {
       if (!line.trim()) continue;
-      const m = /^\s*(\S+)\s+(\S+)\s+gateway\s+(\S+)\s*$/i.exec(line);
-      if (!m || !parseCidr(m[2]) || parseAddr(m[3]) === null || d.kind === "switch") problems.push(`${d.name}: bad DHCP pool "${line}"`);
-      else try { addDhcpPool(net, d.name, { name: m[1], network: m[2], gateway: m[3] }); } catch (e) { problems.push(`${d.name}: bad DHCP pool "${line}" (${(e as Error).message})`); }
+      const m = /^\s*(\S+)\s+(\S+)\s+gateway\s+(\S+)(?:\s+dns\s+(\S+))?\s*$/i.exec(line);
+      if (!m || !parseCidr(m[2]) || parseAddr(m[3]) === null || (m[4] !== undefined && parseAddr(m[4]) === null) || d.kind === "switch") problems.push(`${d.name}: bad DHCP pool "${line}"`);
+      else try { addDhcpPool(net, d.name, { name: m[1], network: m[2], gateway: m[3], dns: m[4] }); } catch (e) { problems.push(`${d.name}: bad DHCP pool "${line}" (${(e as Error).message})`); }
     }
   }
   // Clients run DORA last, once cabling, VLANs and routes are all in place. No answer leaves them without an address.
