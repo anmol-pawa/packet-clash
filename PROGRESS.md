@@ -1149,3 +1149,13 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1096 tests, `build:pages` (206 files precached). Playwright on the static export at 1280×800 and iPhone 14: played all 10 snippets, no console errors, no horizontal page overflow; screenshots of the first two reviewed on iPhone.
 - Known gaps: the snippets are only on `/lab/code`, not in battle decks; the chunked-framing snippet covers the size line, not a whole decoder.
 - Next: 8.8 trouble tickets.
+
+## 2026-12-30: 8.8 trouble tickets (closes section 8)
+- Main was level with origin and CI green; lock taken. No coverage gap outranked the box.
+- **Added** `/lab/tickets` (linked from `/lab`): 15 incidents with a diagnostic command menu, four candidate root causes each, a score out of 100 (cause 60, efficiency 25, focus 15), a per-command debrief and saved best scores (`packet-clash-tickets`).
+- Nine tickets run on the simulator (MTU black hole, missing return route, duplicate IP, DHCP relay, wrong DHCP DNS option, wrong access VLAN, ACL order, NAT inside, routing loop). Six replay authored traces (window scaling, duplex mismatch, ephemeral ports, keep-alive 502s, missing intermediate certificate, DNS TTL), with numbers checked against `lib/net/perf`.
+- **Changed** topology DHCP pools to accept an optional `dns` address.
+- **Tests**: `tests/tickets.test.ts` (16): each simulator incident reproduces and only the true cause's repair clears it; scoring cases. 1112 total.
+- Verified: lint, typecheck, 1112 tests, `build:pages` (213 files precached). Playwright on the static export at 1280×800 and iPhone 14: solved all 15 on both, best scores survive reload, no console errors, no horizontal page overflow; screenshots reviewed.
+- Known gaps: authored tickets are graded by their answer key, not an engine; a ticket in progress is not saved; long terminal lines scroll sideways on a phone.
+- Next: 9.1 Gym 17 "Internet-scale".

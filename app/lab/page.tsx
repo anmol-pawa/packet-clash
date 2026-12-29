@@ -32,6 +32,9 @@ export default function LabPage() {
       <Link href="/lab/code" className="pixel-button flex min-h-12 items-center justify-center px-3 py-3 text-xs" data-testid="code-link">
         SOCKET CODE READING ▶
       </Link>
+      <Link href="/lab/tickets" className="pixel-button flex min-h-12 items-center justify-center px-3 py-3 text-xs" data-testid="tickets-link">
+        TROUBLE TICKETS ▶
+      </Link>
       <LabSession />
     </main>
   );
