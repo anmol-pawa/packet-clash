@@ -47,12 +47,14 @@ const FOCUS_RULES: Readonly<Record<"ccna" | "interview", readonly (readonly [num
     [12, /^(nat|ntp|dns|snmp|syslog|qos|dhcp|wan|ftp)-|^gen-ccna-(nat|ntp|syslog|dscp)/],
   ],
   interview: [
+    // gym 17 "Internet-scale" (its town arrives with 9.1c)
+    [17, /^isc-|^gen-isc-/],
     [14, /^(lb|rl|cdn)-|^iv-lb|^gen-sde-(wrr|leastconn|iphash|modmoved|ringmoved|tokenbucket|fixedwindow|backoff|breaker|retryamp)/],
     [15, /^(dc|tp|rt|cloud)-|^iv-(websocket|tcp-vs-udp|stun)|^gen-sde-(mathis|wscale|slowstart|timewait|bufferbloat|rtp|jitterbuf|voip|polling|longpoll|oversub|leafspine|fattree|vxlan|vpcips|podcidr)/],
   ],
 };
 
-/** Which of gyms 10-16 a CCNA or interview card belongs to (null for every other topic). */
+/** Which of gyms 10-17 a CCNA or interview card belongs to (null for every other topic). */
 export function focusGym(topic: TopicId, id: string): number | null {
   if (topic !== "ccna" && topic !== "interview") return null;
   for (const [gym, re] of FOCUS_RULES[topic]) if (re.test(id)) return gym;

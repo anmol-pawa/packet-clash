@@ -36,6 +36,7 @@ import { PACKET, SPARK } from "@/game/art/effects";
 import { chipSprite, tagSprite } from "@/game/art/headers";
 import { encapsulate } from "@/game/engine/encap";
 import { ipv6Figure, natFigure, ospfFigure, wlanFigure, lbFigure, socketFigure, fabricFigure, bucketFigure, ringFigure, channelFigure, stpFigure, aclFigure, budgetFigure, connectFigure, journeyFigure, bellmanFordFigure, certChainFigure, dhFigure, tlsFigure, dnsFigure, doraFigure, httpFigure, bgpFigure, countToInfinityFigure, crcFigure, csmaFigure, cwndFigure, dijkstraFigure, delaysFigure, fragFigure, hammingFigure, layerStackFigure, lpmFigure, macLearningFigure, subnetFigure, switchingFigure, tcpFlowFigure, vlsmFigure, windowFigure } from "@/game/art/lessons";
+import { anycastFigure, dnssecFigure, hijackFigure, longhaulFigure, policyFigure } from "@/game/art/internetFigures";
 import { silhouette } from "@/lib/pixel";
 
 const CREATURES: CreatureArt[] = [PINGKIT, TRACEVIX, FRAMADILLO, TRUNKADILLO, ACKORN, OAKWIND, STACKADON, BRAIDWYRM, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN];
@@ -308,6 +309,11 @@ function LessonSection({ scale }: { scale: number }) {
     ["wlan channels", wlanFigure()],
     ["l4 vs l7", lbFigure()],
     ["socket calls", socketFigure()],
+    ["export policy", policyFigure()],
+    ["prefix hijack", hijackFigure()],
+    ["anycast", anycastFigure()],
+    ["dnssec chain", dnssecFigure()],
+    ["long haul", longhaulFigure()],
   ] as const;
   return (
     <section className="flex flex-col gap-3">

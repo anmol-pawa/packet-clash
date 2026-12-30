@@ -4,6 +4,7 @@
  * each result.
  */
 import { DEBUG_BANK } from "@/content/questions/debugBank";
+import { INTERNET_BANK } from "@/content/questions/internetBank";
 import { INTERVIEW_BANK } from "@/content/questions/interviewBank";
 import { LOADBALANCE_BANK } from "@/content/questions/loadBalanceBank";
 import { PERF_BANK } from "@/content/questions/perfBank";
@@ -35,6 +36,7 @@ export const MOCK_POOL: readonly Question[] = balanceMcq([
   ...RATELIMIT_BANK,
   ...REALTIME_BANK,
   ...PERF_BANK,
+  ...INTERNET_BANK,
 ]);
 
 /** A seeded interview: a shuffled pick, warm-ups first and tough follow-ups last. */

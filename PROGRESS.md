@@ -1159,3 +1159,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1112 tests, `build:pages` (213 files precached). Playwright on the static export at 1280×800 and iPhone 14: solved all 15 on both, best scores survive reload, no console errors, no horizontal page overflow; screenshots reviewed.
 - Known gaps: authored tickets are graded by their answer key, not an engine; a ticket in progress is not saved; long terminal lines scroll sideways on a phone.
 - Next: 9.1 Gym 17 "Internet-scale".
+
+## 2026-12-31: 9.1a Internet-scale lessons, cards and generators
+- Main was level with origin and CI green; lock taken. No coverage gap outranked the box.
+- **Added** `lib/net/internet.ts`: BGP best path, export policy and leaks, hijacks under longest-prefix match with ROV, DNSSEC chain status, fibre latency, 95th-percentile billing.
+- **Added** 26 cards (`isc-`), 6 generators (`gen-isc-`), 5 lessons with pixel figures, and a dated `aspa` fact (still an IETF draft, checked December 2026).
+- **Changed** the cards are already in the mock interview and the gym 9 deck (topic `interview`), and are assigned to gym 17 for when it opens. Coverage matrix rows for BGP and CDN/anycast updated.
+- Verified: lint, typecheck, 1127 tests, `build:pages` (214 files precached). Playwright on the static export at 1280×800 and iPhone 14: the five figures in `/dev/sprites`, no console errors, no horizontal page overflow; iPhone screenshots reviewed.
+- Known gaps: the lessons are not reachable in the game until 9.1c adds gym 17's town. New cards were not played through a battle on screen.
+- Next: 9.1b gym 17 boss art.

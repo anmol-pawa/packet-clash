@@ -70,7 +70,7 @@ export const COVERAGE: readonly CoverageSection[] = [
       { topic: "First-hop redundancy: HSRP, VRRP, GLBP", bank: ["fhrp", "hsrp", "glbp"], gens: ["gen-ccna-hsrpelect", "gen-ccna-hsrpmac"] },
       { topic: "EIGRP (off the current blueprint, kept for the interview and legacy angle)", bank: ["eigrp"], gens: ["gen-eigrp-metric"] },
       { topic: "Routing protocol concepts: link state, distance vector, count to infinity", lessons: ["dijkstra", "bellman-ford", "count-to-infinity"], bank: ["ls", "rip", "dijkstra"], gens: ["gen-least-cost", "gen-first-hop", "gen-dijkstra-order", "gen-hop-limited", "gen-dv-rounds", "gen-count-to-infinity"] },
-      { topic: "BGP and autonomous systems", lessons: ["bgp-as-path"], bank: ["bgp", "ebgp"] },
+      { topic: "BGP and autonomous systems", lessons: ["bgp-as-path"], bank: ["bgp", "ebgp", "isc"], gens: ["gen-isc-bestpath", "gen-isc-leak", "gen-isc-hijack"] },
     ],
   },
   {
@@ -114,7 +114,7 @@ export const COVERAGE: readonly CoverageSection[] = [
       { topic: "DNS in depth: caching, TTL, resolvers, amplification", lessons: ["dns-resolution"], bank: ["dns"], gens: ["gen-dns-cost", "gen-sde-dnsspace", "gen-sde-amplify"] },
       { topic: "TLS, certificates and PKI", lessons: ["tls-handshake", "cert-chain", "diffie-hellman"], bank: ["tls13", "sym", "hybrid", "cert", "hash", "mac", "https", "fresh"], gens: ["gen-dh", "gen-rsa", "gen-sde-hsts"] },
       { topic: "Load balancing, consistent hashing, health checks", lessons: ["consistent-hash-ring", "l4-vs-l7"], bank: ["lb"], gens: ["gen-sde-wrr", "gen-sde-leastconn", "gen-sde-iphash", "gen-sde-modmoved", "gen-sde-ringmoved"] },
-      { topic: "CDNs, caching and anycast", bank: ["lb", "sd", "cdn"], gens: ["gen-web-cache", "gen-sde-cdn", "gen-sde-firstbyte"] },
+      { topic: "CDNs, caching and anycast", bank: ["lb", "sd", "cdn", "isc"], gens: ["gen-web-cache", "gen-sde-cdn", "gen-sde-firstbyte", "gen-isc-rtt", "gen-isc-p95", "gen-isc-dnssec"] },
       { topic: "Time-sensitive facts, dated: HTTP/3 and IPv6 adoption, ECH, post-quantum TLS, RPKI, CCNA blueprint version", bank: ["fresh"] },
       { topic: "Rate limiting and resilience: token bucket, backoff, circuit breaker", lessons: ["token-bucket"], bank: ["rl"], gens: ["gen-sde-tokenbucket", "gen-sde-fixedwindow", "gen-sde-backoff", "gen-sde-breaker", "gen-sde-retryamp"] },
       { topic: "Real-time media and push: WebRTC, RTP, WebSocket, polling", bank: ["rt"], gens: ["gen-sde-rtpjitter", "gen-sde-rtplost", "gen-sde-jitterbuf", "gen-sde-voip", "gen-sde-polling", "gen-sde-longpoll"] },

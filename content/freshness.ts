@@ -21,4 +21,5 @@ export const FRESH_FACTS: readonly FreshFact[] = [
   { id: "ech", topic: "TLS ECH", statement: "Encrypted Client Hello is a Proposed Standard (RFC 9849, March 2026) with DNS key distribution in RFC 9848; Chrome and Firefox have shipped it, Safari support is not confirmed here.", source: "RFC Editor, browser release notes" },
   { id: "pq-tls", topic: "Post-quantum TLS", statement: "Browsers and large CDNs offer hybrid X25519MLKEM768 key exchange in TLS 1.3 (ML-KEM is FIPS 203); signatures and certificates are not yet post-quantum in practice.", source: "NIST FIPS 203, IETF TLS hybrid draft, browser release notes" },
   { id: "rpki", topic: "RPKI", statement: "Roughly two thirds of IPv4 prefixes in the global table had a valid ROA in late 2026; enforcement (ROV on routers) lags well behind publication.", source: "NIST RPKI Monitor, APNIC Labs, IPinfo" },
+  { id: "aspa", topic: "BGP path validation", statement: "ASPA-based AS_PATH verification is still an IETF draft, not yet an RFC.", source: "IETF datatracker, draft-ietf-sidrops-aspa-verification" },
 ];

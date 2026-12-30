@@ -44,7 +44,7 @@ _As above._
 | First-hop redundancy: HSRP, VRRP, GLBP | none | 7 (fhrp, hsrp, glbp) | 2 | ok |
 | EIGRP (off the current blueprint, kept for the interview and legacy angle) | none | 3 (eigrp) | 1 | thin |
 | Routing protocol concepts: link state, distance vector, count to infinity | `dijkstra`, `bellman-ford`, `count-to-infinity` | 4 (ls, rip, dijkstra) | 6 | strong |
-| BGP and autonomous systems | `bgp-as-path` | 3 (bgp, ebgp) | 0 | thin |
+| BGP and autonomous systems | `bgp-as-path` | 29 (bgp, ebgp, isc) | 3 | strong |
 
 ## CCNA 200-301: 4 IP Services (10%)
 
@@ -92,7 +92,7 @@ _Typical big-tech, startup and remote loops; the freshness pass (box 7.3) dates 
 | DNS in depth: caching, TTL, resolvers, amplification | `dns-resolution` | 7 (dns) | 3 | strong |
 | TLS, certificates and PKI | `tls-handshake`, `cert-chain`, `diffie-hellman` | 24 (tls13, sym, hybrid, cert, hash, mac, https, fresh) | 3 | strong |
 | Load balancing, consistent hashing, health checks | `consistent-hash-ring`, `l4-vs-l7` | 21 (lb) | 5 | strong |
-| CDNs, caching and anycast | none | 41 (lb, sd, cdn) | 3 | ok |
+| CDNs, caching and anycast | none | 67 (lb, sd, cdn, isc) | 6 | ok |
 | Time-sensitive facts, dated: HTTP/3 and IPv6 adoption, ECH, post-quantum TLS, RPKI, CCNA blueprint version | none | 15 (fresh) | 0 | thin |
 | Rate limiting and resilience: token bucket, backoff, circuit breaker | `token-bucket` | 22 (rl) | 5 | strong |
 | Real-time media and push: WebRTC, RTP, WebSocket, polling | none | 22 (rt) | 6 | ok |

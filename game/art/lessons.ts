@@ -35,7 +35,7 @@ const INK = "#f4f1ff";
 const DIM = "#8f86c4";
 
 /** A colour grid that turns into a palette + rows sprite. */
-class Canvas {
+export class Canvas {
   px: (string | null)[];
   constructor(
     readonly w: number,
