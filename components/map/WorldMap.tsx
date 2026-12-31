@@ -192,14 +192,14 @@ export function WorldMap() {
     <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-pixel text-sm text-[#ffd257] sm:text-base">WORLD MAP</h1>
-        <div className="flex items-center gap-[7px] sm:gap-2.5" aria-label={`Badges: ${badges.length} of ${TOWNS.length}`}>
+        <div className="flex flex-wrap items-center gap-[7px] sm:gap-2.5" aria-label={`Badges: ${badges.length} of ${TOWNS.length}`}>
           {TOWNS.map((t) => (
             <Badge key={t.id} t={t} earned={badges.includes(t.gym)} />
           ))}
         </div>
       </header>
 
-      <div role="tablist" aria-label="Region" className="grid grid-cols-3 gap-2">
+      <div role="tablist" aria-label="Region" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {REGIONS.map((r) => (
           <button
             key={r.id}
@@ -315,7 +315,7 @@ export function WorldMap() {
         </div>
       </section>
 
-      <nav className="grid grid-cols-2 gap-3 sm:flex">
+      <nav className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
         <Link href="/" className="pixel-button flex min-h-12 flex-1 items-center justify-center px-3 py-3 text-xs">
           ◀ TITLE
         </Link>

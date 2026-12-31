@@ -53,7 +53,7 @@ describe("battle decks", () => {
 describe("Cisco Cove and Scale Citadel decks (6.3)", () => {
   const all = [...BANK, ...GENERATORS];
 
-  it("every CCNA and interview card is claimed by a gym on purpose, and every gym 10-16 has a deep pool", async () => {
+  it("every CCNA and interview card is claimed by a gym on purpose, and every gym 10-17 has a deep pool", async () => {
     const { focusGym } = await import("@/content/questions/decks");
     const pool: Record<number, number> = {};
     for (const x of all) {
@@ -64,7 +64,7 @@ describe("Cisco Cove and Scale Citadel decks (6.3)", () => {
       }
       pool[g] = (pool[g] ?? 0) + 1;
     }
-    for (const gym of [10, 11, 12, 13, 14, 15, 16]) expect(pool[gym], `gym ${gym}`).toBeGreaterThanOrEqual(25);
+    for (const gym of [10, 11, 12, 13, 14, 15, 16, 17]) expect(pool[gym], `gym ${gym}`).toBeGreaterThanOrEqual(25);
     expect(focusGym("ccna", "gen-ccna-stp-root")).toBe(10);
     expect(focusGym("ccna", "ospf-dr-election")).toBe(11);
     expect(focusGym("ccna", "gen-ccna-natpool")).toBe(12);
@@ -79,7 +79,7 @@ describe("Cisco Cove and Scale Citadel decks (6.3)", () => {
     const { focusGym } = await import("@/content/questions/decks");
     const idOf = (q: { id: string; topic: string }) => q.id;
     const genIds = new Set(GENERATORS.map((g) => g.id));
-    for (let gym = 10; gym <= 16; gym++) {
+    for (let gym = 10; gym <= 17; gym++) {
       const s = startSession(EMPTY_LEITNER);
       const deck = gymDeck(s, gym, 7);
       expect(deck).toHaveLength(DECK_SIZE);

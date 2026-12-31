@@ -1,7 +1,6 @@
 /**
  * Gym 17 "Internet-scale" lesson cards (ROADMAP 9.1a). Worked numbers come from
- * the `lib/net/internet` solvers. They join `LESSONS` when the gym's town is
- * added (9.1c).
+ * the `lib/net/internet` solvers; ./lessons adds them to `LESSONS` as gym 17.
  */
 import { HIJACK_DEMO, LONGHAUL_KM, POLICY_PATHS, hijackDemo, longhaulDemo, dnssecDemo, policyDemo } from "@/game/art/internetFigures";
 import { firstByteMs } from "@/lib/net/internet";

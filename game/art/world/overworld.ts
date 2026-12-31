@@ -135,6 +135,8 @@ const STYLES: Record<RegionId, Style> = {
   "cisco-cove": { bays: [[104, 100, 16], [226, 164, 24], [60, 80, 12]], ridge: [150, 214, 120, 30, 0.6], seed: 100 },
   // highlands: a broad range across the north and a mountain lake
   "scale-citadel": { bays: [[120, 164, 16], [230, 130, 14]], ridge: [170, 40, 170, 60, 1.0], seed: 200 },
+  // a lone exchange island: a lagoon either side and low dunes to the south
+  "transit-isles": { bays: [[108, 146, 22], [206, 92, 18]], ridge: [160, 190, 110, 40, 0.5], seed: 300 },
 };
 
 function landField(x: number, y: number, towns: Town[], routes: ReturnType<typeof regionRoutes>, st: Style) {

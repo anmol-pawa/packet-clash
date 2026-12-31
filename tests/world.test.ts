@@ -57,7 +57,7 @@ describe("world map", () => {
     expect(currentTown([1, 2]).id).toBe("octet-harbor");
     expect(currentTown([1, 2, 3, 4, 5, 6, 7, 8]).id).toBe("backbone-summit");
     expect(currentTown([1, 2, 3, 4, 5, 6, 7, 8, 9]).id).toBe("trunk-reef"); // the first town of Cisco Cove
-    expect(currentTown(AllTowns.map((t) => t.gym)).id).toBe("offer-spire");
+    expect(currentTown(AllTowns.map((t) => t.gym)).id).toBe("peering-point");
     expect(reachable("layer-landing", [1]).size).toBe(2);
     expect(isRouteOpen(ROUTES.find((r) => r.id === "r9")!, [1, 2])).toBe(false);
     expect(isRouteOpen(ROUTES.find((r) => r.id === "r9")!, [1, 2, 3])).toBe(true);

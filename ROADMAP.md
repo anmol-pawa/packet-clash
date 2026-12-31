@@ -186,10 +186,10 @@ Do 6.2 and 6.3 first (they are above), then this section in order.
 
 Each gym is three boxes: (a) lessons, ~25 cards and generators checked by `lib/net` solvers; (b) the boss (original 96×96, front/back, idle/attack/hurt/faint/evolve, `/dev/sprites`); (c) world and wiring (town, route, badge, `GYM_TOPICS`, counters "of N", tests). Fix every hard-coded "16".
 
-- [ ] 9.1 Gym 17 "Internet-scale": BGP policy and route leaks, prefix hijacks and RPKI, anycast, peering and IXPs, CDN request routing, DNSSEC, undersea-cable latency budgets.
+- [x] 9.1 Gym 17 "Internet-scale": BGP policy and route leaks, prefix hijacks and RPKI, anycast, peering and IXPs, CDN request routing, DNSSEC, undersea-cable latency budgets.
   - [x] 9.1a Lessons, cards and generators. Solvers in `lib/net/internet.ts`; lessons wait in `content/lessonsInternet.ts`, which 9.1c adds to `LESSONS` as gym 17.
   - [x] 9.1b Boss art. Anycetus (`game/art/creatures/anycetus.ts`), in `/dev/sprites`; 9.1c adds it to `BOSS_ART` and the Packetdex.
-  - [ ] 9.1c World and wiring.
+  - [x] 9.1c World and wiring. Peering Point on a fourth map, Transit Isles (gyms 17+), ferry on Route 19.
 - [ ] 9.2 Gym 18 "Modern application networking": service mesh and sidecars, gRPC load balancing, HTTP/3 rollout, zero-trust and mTLS, Kubernetes networking (CNI, kube-proxy, ingress), eBPF at concept level.
   - [ ] 9.2a Lessons, cards and generators.
   - [ ] 9.2b Boss art.

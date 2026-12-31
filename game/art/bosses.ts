@@ -15,6 +15,7 @@ import { HASHORN } from "./creatures/hashorn";
 import { SPINEBACK } from "./creatures/spineback";
 import { LOOPWARDEN } from "./creatures/loopwarden";
 import { SYNACKLE } from "./creatures/synackle";
+import { ANYCETUS } from "./creatures/anycetus";
 
 /** Gym leaders' art by `Town.bossSprite` id. */
 export const BOSS_ART: Record<string, CreatureArt> = {
@@ -34,4 +35,5 @@ export const BOSS_ART: Record<string, CreatureArt> = {
   [HASHORN.id]: HASHORN,
   [SPINEBACK.id]: SPINEBACK,
   [LOOPWARDEN.id]: LOOPWARDEN,
+  [ANYCETUS.id]: ANYCETUS,
 };

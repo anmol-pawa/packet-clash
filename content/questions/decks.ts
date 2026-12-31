@@ -12,7 +12,7 @@ import { GENERATORS } from "./generators";
 /** Questions per battle (the deck cycles if the battle runs longer). */
 export const DECK_SIZE = 10;
 
-/** Each gym's chapter (gym 9, the interview gauntlet, asks its own bank; gyms 10-16 use the CCNA and interview banks). */
+/** Each gym's chapter (gym 9, the interview gauntlet, asks its own bank; gyms 10-17 use the CCNA and interview banks). */
 export const GYM_TOPICS: Readonly<Record<number, readonly TopicId[]>> = {
   1: ["models"],
   2: ["link"],
@@ -31,10 +31,11 @@ export const GYM_TOPICS: Readonly<Record<number, readonly TopicId[]>> = {
   14: ["interview"],
   15: ["interview"],
   16: ["interview"],
+  17: ["interview"],
 };
 
 /**
- * The finer split of the two big topics. Gyms 10-13 share "ccna" and 14-16
+ * The finer split of the two big topics. Gyms 10-13 share "ccna" and 14-17
  * share "interview", so each gym also keeps the cards whose id starts with one
  * of its prefixes (first matching rule wins; an unmatched card falls to gym 12 or 16,
  * and a test keeps that set empty). Generator ids start with `gen-`.
@@ -47,7 +48,7 @@ const FOCUS_RULES: Readonly<Record<"ccna" | "interview", readonly (readonly [num
     [12, /^(nat|ntp|dns|snmp|syslog|qos|dhcp|wan|ftp)-|^gen-ccna-(nat|ntp|syslog|dscp)/],
   ],
   interview: [
-    // gym 17 "Internet-scale" (its town arrives with 9.1c)
+    // gym 17 "Internet-scale"
     [17, /^isc-|^gen-isc-/],
     [14, /^(lb|rl|cdn)-|^iv-lb|^gen-sde-(wrr|leastconn|iphash|modmoved|ringmoved|tokenbucket|fixedwindow|backoff|breaker|retryamp)/],
     [15, /^(dc|tp|rt|cloud)-|^iv-(websocket|tcp-vs-udp|stun)|^gen-sde-(mathis|wscale|slowstart|timewait|bufferbloat|rtp|jitterbuf|voip|polling|longpoll|oversub|leafspine|fattree|vxlan|vpcips|podcidr)/],

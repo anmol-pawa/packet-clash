@@ -1175,3 +1175,11 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1137 tests, `build:pages` (214 files precached). Playwright on the static export at 1280×800 and iPhone 14: `/dev/sprites`, no console errors, no horizontal page overflow; screenshots and a full frame sheet reviewed.
 - Known gaps: not in battle or the Packetdex until 9.1c.
 - Next: 9.1c world and wiring.
+
+## 2027-01-01: 9.1c gym 17 world and wiring (closes 9.1)
+- **Added** the Transit Isles map (fourth region; gyms 18-19 will join it) with Peering Point (10.0.17.0/24), Route 19 ferry from Offer Spire (10.255.0.72/30), the Transit Badge, and Anycetus as leader (NETWORK/SECURITY), in the Packetdex too. The five internet lessons are now in `LESSONS` as gym 17; its deck draws the `isc-` cards and generators.
+- **Fixed** the badge row clipping on iPhone at 17 badges (map and badge-get now wrap) and the desktop map nav squeezing "MOCK INTERVIEW" out of its button.
+- **Tests**: gym, region, world, deck and lesson expectations extended to 17; 1137 pass.
+- Verified: lint, typecheck, 1137 tests, `build:pages`. Playwright on the static export at 1280×800 and iPhone 14 with a 16-badge save: Transit Isles map, ferry, lesson 1, first battle turn; no console errors, no horizontal overflow; screenshots reviewed.
+- Known gaps: the battle was not played to a win on screen, so the gym 17 badge-get screen was not looked at; gym 17 reuses the Copperfield battle background like the other gyms.
+- Next: 9.2a lessons, cards and generators for gym 18.

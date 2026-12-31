@@ -4,14 +4,14 @@ import { NEW_ROUTES, NEW_TOWNS } from "./regions";
 /**
  * The overworld is a network: every town is a /24 LAN with its gateway at .1,
  * and every route is a /30 point-to-point link between two towns' routers
- * (2 usable addresses, one per end). There are nine gyms, one per curriculum
- * chapter, beaten in order; each badge unlocks the next town.
+ * (2 usable addresses, one per end). The mainland has nine gyms, one per curriculum
+ * chapter, and three more regions follow (./regions), all beaten in order; each badge unlocks the next town.
  *
  * Positions are pixels on the 320×224 overworld painting.
  */
 
 export interface Town {
-  /** Gym number, 1–9 (also the unlock order). */
+  /** Gym number, from 1 (also the unlock order). */
   gym: number;
   id: string;
   name: string;
@@ -75,9 +75,9 @@ export const MAINLAND_ROUTES: Route[] = [
 export const TOWNS: Town[] = [...MAINLAND_TOWNS, ...NEW_TOWNS];
 export const ROUTES: Route[] = [...MAINLAND_ROUTES, ...NEW_ROUTES];
 
-export type RegionId = "mainland" | "cisco-cove" | "scale-citadel";
+export type RegionId = "mainland" | "cisco-cove" | "scale-citadel" | "transit-isles";
 
-export const regionOf = (gym: number): RegionId => (gym <= 9 ? "mainland" : gym <= 13 ? "cisco-cove" : "scale-citadel");
+export const regionOf = (gym: number): RegionId => (gym <= 9 ? "mainland" : gym <= 13 ? "cisco-cove" : gym <= 16 ? "scale-citadel" : "transit-isles");
 
 /** The towns painted on one region's map. */
 export const regionTowns = (id: RegionId): Town[] => TOWNS.filter((t) => regionOf(t.gym) === id);
@@ -85,7 +85,7 @@ export const regionTowns = (id: RegionId): Town[] => TOWNS.filter((t) => regionO
 /** Roads painted on one region's map (both ends inside it). */
 export const regionRoutes = (id: RegionId): Route[] => ROUTES.filter((r) => regionOf(town(r.from).gym) === id && regionOf(town(r.to).gym) === id);
 
-/** Links that join two regions (Route 12 and Route 16): a ferry crossing, not a road on either map. */
+/** Links that join two regions (Routes 12, 16 and 19): a ferry crossing, not a road on either map. */
 export const ferries = (): Route[] => ROUTES.filter((r) => regionOf(town(r.from).gym) !== regionOf(town(r.to).gym));
 
 export const town = (id: string): Town => {
@@ -136,9 +136,10 @@ export function reachable(start: string, badges: readonly number[]): Set<string>
   return seen;
 }
 
-/** The three maps, in the order the region switcher lists them. */
+/** The four maps, in the order the region switcher lists them. */
 export const REGIONS: readonly { id: RegionId; name: string }[] = [
   { id: "mainland", name: "Mainland" },
   { id: "cisco-cove", name: "Cisco Cove" },
   { id: "scale-citadel", name: "Scale Citadel" },
+  { id: "transit-isles", name: "Transit Isles" },
 ];

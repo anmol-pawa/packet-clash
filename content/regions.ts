@@ -25,6 +25,7 @@ export interface Region {
 export const NEW_REGIONS: readonly Region[] = [
   { id: "cisco-cove", name: "Cisco Cove", gyms: [10, 11, 12, 13] },
   { id: "scale-citadel", name: "Scale Citadel", gyms: [14, 15, 16] },
+  { id: "transit-isles", name: "Transit Isles", gyms: [17] },
 ];
 
 /** Planned leader design, one line each, so the art runs stay on-concept. */
@@ -36,6 +37,7 @@ export const BOSS_BRIEFS: Readonly<Record<string, string>> = {
   hashorn: "ram whose horns are a hash ring, virtual-node beads around the curl",
   spineback: "armoured lizard with leaf-spine ridges, a Clos fabric across its back",
   loopwarden: "sphinx-owl that scores three rounds, a hire/no-hire scale in its talons",
+  anycetus: "whale with three anycast beacons on its back, an RPKI shield on its flank, resting on a sea cable",
 };
 
 export const NEW_TOWNS: Town[] = [
@@ -46,6 +48,7 @@ export const NEW_TOWNS: Town[] = [
   { gym: 14, id: "balancer-bluff", name: "Balancer Bluff", subnet: "10.0.14.0/24", chapter: "5.1", topic: "Load balancing, consistent hashing, rate limiting", boss: "Hashorn", bossSprite: "hashorn", badge: "Ring Badge", badgeColor: "#b6a2ff", roof: "#5a46b0", x: 60, y: 170 },
   { gym: 15, id: "fabric-fort", name: "Fabric Fort", subnet: "10.0.15.0/24", chapter: "5.5", topic: "Datacenter and cloud networking, QUIC and BBR, real-time", boss: "Spineback", bossSprite: "spineback", badge: "Fabric Badge", badgeColor: "#7fb8ff", roof: "#2f5fae", x: 160, y: 120 },
   { gym: 16, id: "offer-spire", name: "Offer Spire", subnet: "10.0.16.0/24", chapter: "5.10", topic: "Debugging, system design and the FAANG mock loop", boss: "Loopwarden", bossSprite: "loopwarden", badge: "Offer Badge", badgeColor: "#ffd86b", roof: "#a0762a", x: 252, y: 52 },
+  { gym: 17, id: "peering-point", name: "Peering Point", subnet: "10.0.17.0/24", chapter: "9.1", topic: "Internet-scale: BGP policy, RPKI, anycast, peering, CDNs, DNSSEC", boss: "Anycetus", bossSprite: "anycetus", badge: "Transit Badge", badgeColor: "#66d9c8", roof: "#1f6f72", x: 160, y: 118 },
 ];
 
 const R = (id: string, name: string, medium: string, from: string, to: string, n: number, via: [number, number][] = []): Route => ({ id, name, medium, from, to, link: `10.255.0.${n * 4}/30`, via });
@@ -58,6 +61,7 @@ export const NEW_ROUTES: Route[] = [
   R("r16", "Route 16", "Backbone fibre", "shield-haven", "balancer-bluff", 15),
   R("r17", "Route 17", "Spine uplink", "balancer-bluff", "fabric-fort", 16, [[108, 148]]),
   R("r18", "Route 18", "400G optics", "fabric-fort", "offer-spire", 17, [[206, 84]]),
+  R("r19", "Route 19", "Submarine cable", "offer-spire", "peering-point", 18),
 ];
 
 export const newTownCidrs = () => NEW_TOWNS.map((t) => parseCidr(t.subnet));

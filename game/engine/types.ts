@@ -125,6 +125,8 @@ export const CREATURE_TYPES: Record<string, readonly PacketType[]> = {
   spineback: ["NETWORK", "LINK"],
   // A mock loop spans the whole stack: Application questions and Transport-level debugging.
   loopwarden: ["APPLICATION", "TRANSPORT"],
+  // BGP and anycast route between networks; RPKI and DNSSEC sign what they are told.
+  anycetus: ["NETWORK", "SECURITY"],
 };
 
 /** A creature's types (Network if it isn't listed). */

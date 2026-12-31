@@ -50,7 +50,7 @@ export function BadgeGet({ town, leader, opened }: { town: Town; leader: string;
         <p className="rise-in text-xl leading-snug" style={{ animationDelay: "0.5s" }}>
           You received the <span style={{ color: town.badgeColor }}>{town.badge.toUpperCase()}</span> from LEADER {leader.toUpperCase()}!
         </p>
-        <div className="rise-in flex items-center gap-1.5" style={{ animationDelay: "0.8s" }} aria-label={`Badge case: ${badges.length} of ${TOWNS.length}`}>
+        <div className="rise-in flex max-w-full flex-wrap items-center justify-center gap-1.5" style={{ animationDelay: "0.8s" }} aria-label={`Badge case: ${badges.length} of ${TOWNS.length}`}>
           {TOWNS.map((t) => (
             <span key={t.id} className={badges.includes(t.gym) ? "" : "opacity-25 grayscale"}>
               <PixelSprite frames={[badgeSprite(t)]} scale={1} label={badges.includes(t.gym) ? t.badge : `${t.badge}, not earned`} />

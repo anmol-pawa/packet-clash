@@ -13,11 +13,11 @@ const overlaps = (a: { network: number; prefix: number }, b: { network: number; 
 };
 
 describe("new regions (data model)", () => {
-  it("continues the gym numbering 10-16 and splits 4 + 3", () => {
-    expect(NEW_TOWNS.map((t) => t.gym)).toEqual([10, 11, 12, 13, 14, 15, 16]);
-    expect(NEW_REGIONS.map((r) => r.gyms.length)).toEqual([4, 3]);
+  it("continues the gym numbering 10-17 and splits 4 + 3 + 1", () => {
+    expect(NEW_TOWNS.map((t) => t.gym)).toEqual([10, 11, 12, 13, 14, 15, 16, 17]);
+    expect(NEW_REGIONS.map((r) => r.gyms.length)).toEqual([4, 3, 1]);
     expect(NEW_REGIONS.flatMap((r) => r.gyms)).toEqual(NEW_TOWNS.map((t) => t.gym));
-    expect(NEW_TOWNS.map((t) => regionOf(t.gym))).toEqual(["cisco-cove", "cisco-cove", "cisco-cove", "cisco-cove", "scale-citadel", "scale-citadel", "scale-citadel"]);
+    expect(NEW_TOWNS.map((t) => regionOf(t.gym))).toEqual(["cisco-cove", "cisco-cove", "cisco-cove", "cisco-cove", "scale-citadel", "scale-citadel", "scale-citadel", "transit-isles"]);
   });
   it("has unique ids, names, bosses and badges, none clashing with the mainland", () => {
     const all = [...TOWNS, ...NEW_TOWNS];
@@ -60,17 +60,17 @@ describe("new regions (data model)", () => {
   });
 });
 
-const REGION_IDS: RegionId[] = ["mainland", "cisco-cove", "scale-citadel"];
+const REGION_IDS: RegionId[] = ["mainland", "cisco-cove", "scale-citadel", "transit-isles"];
 
 describe("region maps", () => {
-  it("splits towns and roads by region, with the two ferries linking them", () => {
-    expect(REGION_IDS.map((r) => regionTowns(r).length)).toEqual([9, 4, 3]);
-    expect(REGION_IDS.map((r) => regionRoutes(r).length)).toEqual([11, 3, 2]);
-    expect(ferries().map((r) => r.id)).toEqual(["r12", "r16"]);
+  it("splits towns and roads by region, with the three ferries linking them", () => {
+    expect(REGION_IDS.map((r) => regionTowns(r).length)).toEqual([9, 4, 3, 1]);
+    expect(REGION_IDS.map((r) => regionRoutes(r).length)).toEqual([11, 3, 2, 0]);
+    expect(ferries().map((r) => r.id)).toEqual(["r12", "r16", "r19"]);
   });
   it("paints a distinct 320x224 map per region with every town on dry land", () => {
     const rows = REGION_IDS.map((r) => overworld(r).image.rows.join(""));
-    expect(new Set(rows).size).toBe(3);
+    expect(new Set(rows).size).toBe(4);
     for (const r of REGION_IDS) {
       const { image, water } = overworld(r);
       expect(image.rows.length).toBe(224);
@@ -79,7 +79,7 @@ describe("region maps", () => {
   });
   it("lays every road under the courier's feet, on each region's own painting", () => {
     const roadish = new Set(["#e8c890", "#d2ab6d", "#a77d4a", "#c08a52", "#94653a", "#5e3e24"]);
-    for (const reg of REGION_IDS.slice(1)) {
+    for (const reg of REGION_IDS.slice(1, 3)) {
       const grid = parseSprite(overworld(reg).image);
       for (const r of regionRoutes(reg)) {
         const mid = roadBetween(r, r.from).filter((_, i, a) => i % 3 === 0 && i > a.length * 0.2 && i < a.length * 0.8);

@@ -1,3 +1,4 @@
+import { INTERNET_LESSONS } from "./lessonsInternet";
 import { FRESHNESS_STAMP } from "@/content/freshness";
 import { etherChannelOutcome } from "@/lib/net/lab";
 import { encapsulate, totalBytes } from "@/game/engine/encap";
@@ -899,6 +900,8 @@ export const LESSONS: Record<number, Lesson[]> = {
     },
   ],
 };
+
+LESSONS[17] = [...INTERNET_LESSONS];
 
 export const lessonsFor = (gym: number): Lesson[] => LESSONS[gym] ?? [];
 

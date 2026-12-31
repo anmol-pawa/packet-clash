@@ -94,8 +94,9 @@ describe("internet-scale lessons", () => {
     expect(INTERNET_LESSONS.find((l) => l.id === "latency-budget")!.example!.lines).toEqual(["Round trip: 55.7 ms to the origin, 2 ms to the edge.", "First byte, TCP and TLS 1.3: 167.1 ms against 6 ms.", "First byte, QUIC: 111.4 ms against 4 ms."]);
   });
   it("has five cards with unique ids, not clashing with the other gyms'", () => {
-    const ids = [...Object.values(LESSONS).flat(), ...INTERNET_LESSONS].map((l) => l.id);
+    const ids = Object.values(LESSONS).flat().map((l) => l.id);
     expect(INTERNET_LESSONS.length).toBe(5);
+    expect(LESSONS[17]).toEqual(INTERNET_LESSONS);
     expect(new Set(ids).size).toBe(ids.length);
   });
   it("draws figures that fit an iPhone at 2x and keep the outline colour", () => {
