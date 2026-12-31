@@ -18,6 +18,7 @@ import { GIGAROC, PULSE_POS, bandwidthDelayProduct, bitWidth, nodalDelay, propag
 import { HOOTPATH, NODE_POS, ROUTE_LINKS, ROUTE_NODES, dijkstra } from "@/game/art/creatures/hootpath";
 import { GEM_POS, KEYHOLE_POS, KEYVERN, SHACKLE_POS, TLS13_HANDSHAKE, diffieHellman, lockState } from "@/game/art/creatures/keyvern";
 import { NAME_SERVERS, ORACLYNX, ORB_POS, STONE_POS, messageCount, resolveIteratively } from "@/game/art/creatures/oraclynx";
+import { ANYCETUS, ROAS, SCENES, SEAL_POS, TOWER_X, chosenSite, sealRows, sealState } from "@/game/art/creatures/anycetus";
 import { PINGKIT } from "@/game/art/creatures/pingkit";
 import { STACKADON } from "@/game/art/creatures/stackadon";
 import { HANDSHAKE_STATES, LAMP_POS, STATE_LAMP, SYNACKLE, handshake } from "@/game/art/creatures/synackle";
@@ -29,7 +30,7 @@ import { typesOf } from "@/game/engine/types";
 import { Painter } from "@/lib/paint";
 import { parseSprite, silhouette } from "@/lib/pixel";
 
-const CREATURES = [PINGKIT, TRACEVIX, FRAMADILLO, TRUNKADILLO, ACKORN, OAKWIND, BRAIDWYRM, STACKADON, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN];
+const CREATURES = [PINGKIT, TRACEVIX, FRAMADILLO, TRUNKADILLO, ACKORN, OAKWIND, BRAIDWYRM, STACKADON, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN, ANYCETUS];
 
 describe("creature art", () => {
   for (const c of CREATURES) {
@@ -78,7 +79,7 @@ describe("creature art", () => {
 });
 
 describe("bosses", () => {
-  for (const boss of [BRAIDWYRM, STACKADON, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN])
+  for (const boss of [BRAIDWYRM, STACKADON, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN, ANYCETUS])
   it(`${boss.name} is a 96×96 boss whose drawing fits the frame with room to rear up`, () => {
     expect(boss.size).toBe(96);
     expect(boss.signature).toMatch(/^[A-Z ]+$/);
@@ -1135,6 +1136,49 @@ describe("Loopwarden's scorecard", () => {
       expect(view.idle[1].rows.join("")).toContain("R");
       for (const f of [...view.hurt, ...view.faint]) expect(f.rows.join("")).not.toMatch(/[GRhn]/);
       for (const f of view.attack) expect(f.rows.join("")).toContain("B");
+    }
+  });
+});
+
+describe("Anycetus' beacons and shield", () => {
+  it("lights the site with the shortest AS path in each scene", () => {
+    expect(SCENES.map((s) => chosenSite(s.hops))).toEqual([0, 1, 2, 0]);
+    for (const s of SCENES) expect(s.hops[chosenSite(s.hops)]).toBe(Math.min(...s.hops));
+    expect(TOWER_X).toHaveLength(3);
+  });
+
+  it("judges each announcement with RFC 6811 origin validation", () => {
+    expect(SCENES.map(sealState)).toEqual(["valid", "valid", "invalid", "not-found"]);
+    // the invalid one is too long for its ROA although the origin AS matches
+    expect(SCENES[2].route.originAs).toBe(ROAS[0].asn);
+  });
+
+  it("uses only documentation prefixes and ASNs (RFC 5737, RFC 5398)", () => {
+    for (const r of [...ROAS.map((x) => ({ prefix: x.prefix, asn: x.asn })), ...SCENES.map((s) => ({ prefix: s.route.prefix, asn: s.route.originAs }))]) {
+      expect(r.prefix).toMatch(/^(192\.0\.2|198\.51\.100|203\.0\.113)\./);
+      expect(r.asn).toBeGreaterThanOrEqual(64496);
+      expect(r.asn).toBeLessThanOrEqual(64511);
+    }
+  });
+
+  it("draws a different 9x9 shield per state", () => {
+    const all = (["valid", "invalid", "not-found", "dark"] as const).map((s) => sealRows(s));
+    for (const rows of all) {
+      expect(rows).toHaveLength(9);
+      for (const r of rows) expect(r).toHaveLength(9);
+    }
+    expect(new Set(all.map((r) => r.join(""))).size).toBe(4);
+  });
+
+  it("shows the verdict in idle and goes dark when hurt or fainted", () => {
+    for (const view of [ANYCETUS.front, ANYCETUS.back]) {
+      view.idle.forEach((f, i) => {
+        const seal = { valid: "V", invalid: "X", "not-found": "U" }[sealState(SCENES[i])];
+        const patch = f.rows.slice(SEAL_POS.y - 1, SEAL_POS.y + 9).join("");
+        expect(patch, `frame ${i}`).toContain(seal);
+        expect(f.rows.join(""), `frame ${i}`).toContain("L");
+      });
+      for (const f of [...view.hurt, ...view.faint]) expect(f.rows.join("")).not.toMatch(/[LMpVXU]/);
     }
   });
 });

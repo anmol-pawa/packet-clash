@@ -188,7 +188,7 @@ Each gym is three boxes: (a) lessons, ~25 cards and generators checked by `lib/n
 
 - [ ] 9.1 Gym 17 "Internet-scale": BGP policy and route leaks, prefix hijacks and RPKI, anycast, peering and IXPs, CDN request routing, DNSSEC, undersea-cable latency budgets.
   - [x] 9.1a Lessons, cards and generators. Solvers in `lib/net/internet.ts`; lessons wait in `content/lessonsInternet.ts`, which 9.1c adds to `LESSONS` as gym 17.
-  - [ ] 9.1b Boss art.
+  - [x] 9.1b Boss art. Anycetus (`game/art/creatures/anycetus.ts`), in `/dev/sprites`; 9.1c adds it to `BOSS_ART` and the Packetdex.
   - [ ] 9.1c World and wiring.
 - [ ] 9.2 Gym 18 "Modern application networking": service mesh and sidecars, gRPC load balancing, HTTP/3 rollout, zero-trust and mTLS, Kubernetes networking (CNI, kube-proxy, ingress), eBPF at concept level.
   - [ ] 9.2a Lessons, cards and generators.
