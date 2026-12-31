@@ -1168,3 +1168,10 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1127 tests, `build:pages` (214 files precached). Playwright on the static export at 1280×800 and iPhone 14: the five figures in `/dev/sprites`, no console errors, no horizontal page overflow; iPhone screenshots reviewed.
 - Known gaps: the lessons are not reachable in the game until 9.1c adds gym 17's town. New cards were not played through a battle on screen.
 - Next: 9.1b gym 17 boss art.
+
+## 2027-01-01: 9.1b gym 17 boss art (Anycetus)
+- Main was level with origin and CI green; lock taken. No coverage gap outranked the box.
+- **Added** Anycetus, an original 96×96 whale with three anycast beacons (AS-hop pips; the lit one is what `bestPath` picks) and an RPKI shield driven by `validateRoute`, resting on an undersea cable. Front and back, idle 4, attack 2, hurt 2, faint 2; evolve uses the shared white silhouette. Shown in `/dev/sprites`.
+- Verified: lint, typecheck, 1137 tests, `build:pages` (214 files precached). Playwright on the static export at 1280×800 and iPhone 14: `/dev/sprites`, no console errors, no horizontal page overflow; screenshots and a full frame sheet reviewed.
+- Known gaps: not in battle or the Packetdex until 9.1c.
+- Next: 9.1c world and wiring.

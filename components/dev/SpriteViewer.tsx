@@ -17,6 +17,7 @@ import { ACLAW } from "@/game/art/creatures/aclaw";
 import { HASHORN } from "@/game/art/creatures/hashorn";
 import { SPINEBACK } from "@/game/art/creatures/spineback";
 import { LOOPWARDEN } from "@/game/art/creatures/loopwarden";
+import { ANYCETUS } from "@/game/art/creatures/anycetus";
 import { SPANTOISE } from "@/game/art/creatures/spantoise";
 import { KEYVERN } from "@/game/art/creatures/keyvern";
 import { OAKWIND } from "@/game/art/creatures/oakwind";
@@ -39,7 +40,7 @@ import { ipv6Figure, natFigure, ospfFigure, wlanFigure, lbFigure, socketFigure, 
 import { anycastFigure, dnssecFigure, hijackFigure, longhaulFigure, policyFigure } from "@/game/art/internetFigures";
 import { silhouette } from "@/lib/pixel";
 
-const CREATURES: CreatureArt[] = [PINGKIT, TRACEVIX, FRAMADILLO, TRUNKADILLO, ACKORN, OAKWIND, STACKADON, BRAIDWYRM, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN];
+const CREATURES: CreatureArt[] = [PINGKIT, TRACEVIX, FRAMADILLO, TRUNKADILLO, ACKORN, OAKWIND, STACKADON, BRAIDWYRM, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN, ANYCETUS];
 
 /**
  * /dev/sprites: every creature's front and back animations side by side, plus
