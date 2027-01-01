@@ -191,7 +191,7 @@ Each gym is three boxes: (a) lessons, ~25 cards and generators checked by `lib/n
   - [x] 9.1b Boss art. Anycetus (`game/art/creatures/anycetus.ts`), in `/dev/sprites`; 9.1c adds it to `BOSS_ART` and the Packetdex.
   - [x] 9.1c World and wiring. Peering Point on a fourth map, Transit Isles (gyms 17+), ferry on Route 19.
 - [ ] 9.2 Gym 18 "Modern application networking": service mesh and sidecars, gRPC load balancing, HTTP/3 rollout, zero-trust and mTLS, Kubernetes networking (CNI, kube-proxy, ingress), eBPF at concept level.
-  - [ ] 9.2a Lessons, cards and generators.
+  - [x] 9.2a Lessons, cards and generators. Solvers in `lib/net/modern.ts`; lessons wait in `content/lessonsModern.ts`, which 9.2c adds to `LESSONS` as gym 18 (and to the lesson column in `content/coverage.ts`).
   - [ ] 9.2b Boss art.
   - [ ] 9.2c World and wiring.
 - [ ] 9.3 Gym 19 "Observability and reliability": SLO and error-budget maths, tail latency and fan-out amplification (p99 of N calls), packet-loss and jitter analysis, retry storms, postmortem reading.

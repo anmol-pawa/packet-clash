@@ -1183,3 +1183,12 @@ Each hourly routine run appends an entry: date (IST), task, what changed, how it
 - Verified: lint, typecheck, 1137 tests, `build:pages`. Playwright on the static export at 1280×800 and iPhone 14 with a 16-badge save: Transit Isles map, ferry, lesson 1, first battle turn; no console errors, no horizontal overflow; screenshots reviewed.
 - Known gaps: the battle was not played to a win on screen, so the gym 17 badge-get screen was not looked at; gym 17 reuses the Copperfield battle background like the other gyms.
 - Next: 9.2a lessons, cards and generators for gym 18.
+
+## 2027-01-02: 9.2a modern application networking lessons, cards and generators
+- Main was level with origin; lock taken. No coverage gap outranked the box.
+- **Added** `lib/net/modern.ts`: NetworkPolicy evaluation, Gateway API route precedence, QUIC's 3x amplification limit, Service traffic-policy shares, L4 versus L7 gRPC balancing, HTTP/3 discovery and mesh proxy memory.
+- **Added** 29 cards (`man-`), 6 generators (`gen-man-`), 6 lessons with pixel figures, and three dated facts (Gateway API, kube-proxy modes, Istio ambient; checked January 2027).
+- **Changed** the cards are already in the mock interview and the gym 9 deck, and are reserved for gym 18 when it opens. Three coverage rows added.
+- Verified: lint, typecheck, 1153 tests, `build:pages` (216 files precached). Playwright on the static export at 1280×800 and iPhone 14: the six figures in `/dev/sprites`, no console errors, no horizontal page overflow; iPhone screenshots reviewed (fixed one clipped label).
+- Known gaps: the lessons are not reachable in the game until 9.2c. New cards were not played through a battle on screen. kubernetes.io is blocked from this environment, so the Kubernetes facts were checked through search summaries, not the pages.
+- Next: 9.2b gym 18 boss art.

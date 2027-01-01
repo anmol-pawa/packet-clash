@@ -44,18 +44,18 @@ export const LONGHAUL_KM = { origin: 5570, edge: 200 } as const;
 export const longhaulDemo = () => ({ origin: rttMs(LONGHAUL_KM.origin), edge: rttMs(LONGHAUL_KM.edge) });
 
 /** An outlined chip with a highlight row and a centred label. */
-function chip(c: Canvas, x: number, y: number, w: number, label: string, fill: string, hi: string) {
+export function chip(c: Canvas, x: number, y: number, w: number, label: string, fill: string, hi: string) {
   c.rect(x, y, w, 13, OUTLINE);
   c.rect(x + 1, y + 1, w - 2, 11, fill);
   c.hline(x + 1, y + 1, w - 2, hi);
   c.ctext(x + Math.floor(w / 2), y + 4, label, INK);
 }
 
-const PURPLE = ["#4a3f8f", "#6d60bd"] as const;
-const TEAL = ["#2d7fa8", "#4fa9d4"] as const;
-const RUST = ["#9c4a2c", "#c96a3f"] as const;
+export const PURPLE = ["#4a3f8f", "#6d60bd"] as const;
+export const TEAL = ["#2d7fa8", "#4fa9d4"] as const;
+export const RUST = ["#9c4a2c", "#c96a3f"] as const;
 
-function frame(title: string, h: number): Canvas {
+export function frame(title: string, h: number): Canvas {
   const c = new Canvas(160, h);
   c.panel();
   c.ctext(80, 4, title, INK);

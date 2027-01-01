@@ -31,6 +31,7 @@ import { WEBSEC_GENERATORS } from "./webSecGenerators";
 import { DEBUG_GENERATORS } from "./debugGenerators";
 import { SYSDESIGN_GENERATORS } from "./sysdesignGenerators";
 import { INTERNET_GENERATORS } from "./internetGenerators";
+import { MODERN_GENERATORS } from "./modernGenerators";
 import { RATELIMIT_GENERATORS } from "./rateLimitGenerators";
 import { PERF_GENERATORS } from "./perfGenerators";
 import { REALTIME_GENERATORS } from "./realtimeGenerators";
@@ -559,4 +560,5 @@ export const GENERATORS: readonly Generator[] = [
   ...DEBUG_GENERATORS,
   ...SYSDESIGN_GENERATORS,
   ...INTERNET_GENERATORS,
+  ...MODERN_GENERATORS,
 ];

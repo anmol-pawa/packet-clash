@@ -38,6 +38,7 @@ import { chipSprite, tagSprite } from "@/game/art/headers";
 import { encapsulate } from "@/game/engine/encap";
 import { ipv6Figure, natFigure, ospfFigure, wlanFigure, lbFigure, socketFigure, fabricFigure, bucketFigure, ringFigure, channelFigure, stpFigure, aclFigure, budgetFigure, connectFigure, journeyFigure, bellmanFordFigure, certChainFigure, dhFigure, tlsFigure, dnsFigure, doraFigure, httpFigure, bgpFigure, countToInfinityFigure, crcFigure, csmaFigure, cwndFigure, dijkstraFigure, delaysFigure, fragFigure, hammingFigure, layerStackFigure, lpmFigure, macLearningFigure, subnetFigure, switchingFigure, tcpFlowFigure, vlsmFigure, windowFigure } from "@/game/art/lessons";
 import { anycastFigure, dnssecFigure, hijackFigure, longhaulFigure, policyFigure } from "@/game/art/internetFigures";
+import { ebpfFigure, grpcFigure, h3Figure, kubeFigure, meshFigure, zeroTrustFigure } from "@/game/art/modernFigures";
 import { silhouette } from "@/lib/pixel";
 
 const CREATURES: CreatureArt[] = [PINGKIT, TRACEVIX, FRAMADILLO, TRUNKADILLO, ACKORN, OAKWIND, STACKADON, BRAIDWYRM, CIDRAB, HOOTPATH, SYNACKLE, ORACLYNX, KEYVERN, FETCHIMERA, GIGAROC, SPANTOISE, AREADON, NATTOPUS, ACLAW, HASHORN, SPINEBACK, LOOPWARDEN, ANYCETUS];
@@ -315,6 +316,12 @@ function LessonSection({ scale }: { scale: number }) {
     ["anycast", anycastFigure()],
     ["dnssec chain", dnssecFigure()],
     ["long haul", longhaulFigure()],
+    ["service mesh", meshFigure()],
+    ["grpc balance", grpcFigure()],
+    ["http/3", h3Figure()],
+    ["zero trust", zeroTrustFigure()],
+    ["netpol", kubeFigure()],
+    ["ebpf", ebpfFigure()],
   ] as const;
   return (
     <section className="flex flex-col gap-3">

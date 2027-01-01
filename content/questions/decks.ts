@@ -12,7 +12,7 @@ import { GENERATORS } from "./generators";
 /** Questions per battle (the deck cycles if the battle runs longer). */
 export const DECK_SIZE = 10;
 
-/** Each gym's chapter (gym 9, the interview gauntlet, asks its own bank; gyms 10-17 use the CCNA and interview banks). */
+/** Each gym's chapter (gym 9, the interview gauntlet, asks its own bank; gyms 10-18 use the CCNA and interview banks). */
 export const GYM_TOPICS: Readonly<Record<number, readonly TopicId[]>> = {
   1: ["models"],
   2: ["link"],
@@ -48,6 +48,8 @@ const FOCUS_RULES: Readonly<Record<"ccna" | "interview", readonly (readonly [num
     [12, /^(nat|ntp|dns|snmp|syslog|qos|dhcp|wan|ftp)-|^gen-ccna-(nat|ntp|syslog|dscp)/],
   ],
   interview: [
+    // gym 18 "Modern application networking" (its town arrives with 9.2c)
+    [18, /^man-|^gen-man-/],
     // gym 17 "Internet-scale"
     [17, /^isc-|^gen-isc-/],
     [14, /^(lb|rl|cdn)-|^iv-lb|^gen-sde-(wrr|leastconn|iphash|modmoved|ringmoved|tokenbucket|fixedwindow|backoff|breaker|retryamp)/],

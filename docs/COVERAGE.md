@@ -107,6 +107,9 @@ _As above._
 | Debugging with real tools: curl, ss, dig, tcpdump, traceroute Packet-capture reading (`content/captures`). | none | 24 (dbg) | 5 | ok |
 | Cloud networking: VPC CIDR planning, NAT gateways, peering, egress | none | 30 (dc, cloud) | 3 | ok |
 | Data-centre fabrics: leaf-spine, oversubscription, VXLAN | `leaf-spine` | 22 (dc) | 4 | strong |
+| Service mesh, zero trust and mTLS | none | 74 (man, dc, websec) | 1 | ok |
+| Kubernetes networking: CNI, Services, NetworkPolicy, Gateway API, eBPF | none | 51 (man, dc) | 4 | ok |
+| gRPC balancing and HTTP/3 rollout | none | 51 (man, rt) | 2 | ok |
 | Web security: same-origin, CORS, cookies, HSTS, DDoS | none | 25 (websec, xss, cookie) | 4 | ok |
 | System-design capacity maths: QPS, bandwidth, fleet size, Little's law | none | 11 (sd) | 4 | ok |
 | What happens when you type a URL | `url-journey`, `rtt-budget` | 10 (journey, url, onlink) | 2 | strong |
