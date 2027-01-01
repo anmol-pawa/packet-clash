@@ -1,0 +1,5 @@
+:HL["/packet-clash/_next/static/chunks/18xwqe0h3epk7.css","style"]
+:HL["/packet-clash/_next/static/chunks/0t9ftvcd875ug.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"VhmlunPGry7r2x1KlKtWu","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
